@@ -2,7 +2,7 @@
 
 KBTU · SIS team project (endterm) · Iyembergen Dana, Kakharman Aizhan
 
-**▶ Try it in your browser:** https://aizhankakharman.github.io/swarm-playground/
+**browser:** https://aizhankakharman.github.io/swarm-playground/
 
 ![Corridor demo: RVO gets stuck, MAPPO passes one by one](results/video_corridor.gif)
 
