@@ -3,82 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robot swarm playground</title>
-<meta name="claude:search" content="An interactive robot swarm simulator where a trained multi-agent reinforcement learning policy (MAPPO) drives small robots to their goals in the browser. Visitors switch between random maps and a narrow corridor, compare the learned swarm with rule-based controllers (RVO, potential fields), drag goals, add obstacles and drive one robot with the keyboard. Dark navy control panel beside a light square arena with coloured robots, sensor rays and fading trails.">
+<title>Smart robot swarm</title>
+<meta name="claude:search" content="An interactive robot swarm game in the browser: small robots driven by a trained AI (MAPPO) find their way to goals around yurt-shaped obstacles on a felt floor with a gold Kazakh ornament border. Visitors pick a map, compare the AI with simple rule-based drivers, move goals, add blocks and drive one robot themselves by tapping the map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap">
 <style>
-/* VOICE: a lab instrument — confident, playful, precise.
-   IDEA: a robotics test bench: a lit arena on a dark bench, a control console beside it.
-   PICTURE: the live arena itself, as large as the screen allows.
-   COLOUR and TYPE: deep navy bench, pale arena floor, sky-blue accent; Space Grotesk for titles and numbers, Inter for text.
-   LAYOUT: modest title row, arena left (dominant), console right; stacks under 900px. */
-:root{color-scheme:dark;--bg:#0F1A33;--panel:#17264A;--line:#2A3B63;--ink:#F3F5F9;--muted:#A9B5CF;--acc:#7FB2F5;--good:#23B46F;--warn:#F08A3C}
+/* VOICE: friendly and simple, plain words.
+   IDEA: a toy-sized steppe village where small robots find their way between yurts.
+   PICTURE: the live arena, large and centred, with the gold ornament border.
+   COLOUR and TYPE: deep turquoise, warm felt, gold accent; Nunito everywhere.
+   LAYOUT: centred title and scores, arena and controls side by side, centred; stacks on phones. */
+:root{color-scheme:dark;--bg:#075E78;--panel:#0A6D8A;--line:#2C8AA5;--ink:#FFF8E8;--muted:#C9E8EF;--acc:#FEC50C;--accInk:#073B4A;--segbg:#064D63;--btn:#0D7E9E;--btnInk:#FFF8E8;--floor:#F3EBDD;--good:#1E9E5A;--warn:#D9622B}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-look="steppe">
 <style>
-.top{padding:22px max(4vw,16px) 6px;max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
-h1{margin:0;font-size:clamp(28px,3.2vw,40px);line-height:1.05;letter-spacing:-.5px}
-.top p{margin:4px 0 0;color:var(--muted);max-width:62ch}
-.stats{display:flex;gap:22px}
-.stat .num{font-size:28px;font-weight:700;line-height:1}
-.stat span{display:block;font-size:13px;color:var(--muted)}
+.top{padding:24px 16px 4px;text-align:center}
+h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800}
+.top p{margin:6px 0 0;color:var(--muted);font-size:17px}
+.stats{display:flex;justify-content:center;gap:28px;margin-top:14px}
+.stat .num{font-size:30px;font-weight:800;line-height:1}
+.stat span{display:block;font-size:14px;color:var(--muted)}
 </style>
 <header class="top">
-  <div>
-    <h1>Robot swarm playground</h1>
-    <p>Our trained MAPPO network runs right here in your browser. Drag a goal, drop an obstacle, or drive a robot yourself and watch the swarm make way.</p>
-  </div>
+  <h1>Smart robot swarm</h1>
+  <p>Each robot uses AI to find its goal. Try it!</p>
   <div class="stats" aria-live="polite">
-    <div class="stat"><div class="num" id="sStep">0</div><span>step</span></div>
-    <div class="stat"><div class="num" id="sArr">0/4</div><span>arrived</span></div>
-    <div class="stat"><div class="num" id="sCol">0</div><span>collisions</span></div>
+    <div class="stat"><div class="num" id="sStep">0</div><span>steps</span></div>
+    <div class="stat"><div class="num" id="sArr">0/4</div><span>at goal</span></div>
+    <div class="stat"><div class="num" id="sCol">0</div><span>crashes</span></div>
     <div class="stat" id="sDelWrap"><div class="num" id="sDel">0</div><span>deliveries</span></div>
   </div>
 </header>
 
 <style>
-.main{max-width:1360px;margin:0 auto;padding:12px max(4vw,16px) 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
-.arena{position:relative;width:min(100%,calc(100vh - 150px));min-width:min(100%,520px);aspect-ratio:1;margin:0 auto;border-radius:18px;overflow:hidden;background:#F4F6F9;touch-action:none;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.main{max-width:1100px;margin:0 auto;padding:16px 16px 28px;display:flex;justify-content:center;align-items:flex-start;gap:22px}
+.arena{position:relative;flex:none;width:min(680px,calc(100vh - 190px));min-width:480px;aspect-ratio:1;border-radius:18px;overflow:hidden;background:var(--floor);touch-action:none;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .arena canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
-.banner{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);padding:12px 26px;border-radius:40px;font:700 clamp(15px,2vw,22px)/1.2 "Space Grotesk",sans-serif;color:#fff;white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none}
+.banner{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);padding:12px 26px;border-radius:40px;font:800 clamp(15px,2vw,21px)/1.2 Nunito,sans-serif;color:#fff;white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none}
 .banner.show{opacity:.96}
-.hint{position:absolute;left:12px;top:10px;font-size:13px;color:#46506A;background:rgba(255,255,255,.82);padding:4px 10px;border-radius:12px;pointer-events:none}
-@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.arena{width:100%}}
-.hint{transition:opacity .6s}.hint.off{opacity:0}
+.hint{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:14px;font-weight:600;color:#073B4A;background:rgba(255,255,255,.9);padding:5px 12px;border-radius:14px;pointer-events:none;white-space:nowrap;transition:opacity .6s}
+.hint.off{opacity:0}
+.drive{position:absolute;right:30px;top:30px;min-height:38px;padding:0 16px;border:0;border-radius:20px;background:var(--acc);color:var(--accInk);font:800 14px Nunito,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.drive[aria-pressed=true]{background:#073B4A;color:#fff}
+.arena.driving .banner{bottom:auto;top:90px}
+@media(max-width:900px){.main{flex-direction:column;align-items:center}.arena{width:min(100%,620px);min-width:0}}
+@media(max-width:520px){.drive{min-height:32px;font-size:13px;padding:0 12px;right:20px;top:20px}.hint{top:58px;font-size:12px}}
 </style>
 <main class="main">
-  <div>
-    <div class="arena" id="arena">
-      <canvas id="cv" aria-label="Simulation arena: coloured robots drive to their goal rings around grey obstacles"></canvas>
-      <div class="hint" id="hint">Drag robots or goals · switch the tool to add obstacles</div>
-      <div class="banner" id="banner"></div>
-    </div>
+  <div class="arena" id="arena">
+    <canvas id="cv" aria-label="The map: coloured robots drive to their goal rings between yurts"></canvas>
+    <div class="hint" id="hint">Drag robots and goals with the mouse</div>
+    <div class="banner" id="banner"></div>
+    <button class="drive" id="bDrive" aria-pressed="false">Play as a robot</button>
   </div>
 
 <style>
-.console{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px}
-.grp>label,.grp>.lab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#0F1A33;border-radius:10px;padding:3px;gap:3px}
-.seg button,.btn{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--acc);color:#0F1A33}
-.btn{background:#22345F;padding:0 12px}
-.btn.primary{background:var(--acc);color:#0F1A33}
+.console{flex:none;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px}
+@media(max-width:900px){.console{width:min(100%,620px)}}
+.grp>label,.grp>.lab{display:flex;justify-content:space-between;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--segbg);border-radius:10px;padding:3px;gap:3px}
+.seg button,.btn{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--btnInk);font:800 14px Nunito,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.btn{background:var(--btn);padding:0 12px}
+.btn.primary{background:var(--acc);color:var(--accInk)}
 button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .row{display:flex;gap:8px}.row>*{flex:1}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px}
-.tg{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;min-height:32px}
+.tg{display:flex;align-items:center;gap:10px;font-size:16px;cursor:pointer;min-height:34px}
 .tg input{width:20px;height:20px;accent-color:var(--acc)}
-.pad{display:none;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin-top:8px}
-.pad.on{display:grid}
-.pad button{height:52px;border-radius:10px;border:0;background:#22345F;color:#fff;font-size:20px;touch-action:none}
-.pad button.active{background:var(--acc);color:#0F1A33}
-.note{font-size:13px;color:var(--muted);margin:0}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
 </style>
   <aside class="console" aria-label="Controls">
     <div class="grp"><div class="lab">Map</div>
@@ -88,34 +85,33 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <div class="seg" id="segPol"><button data-v="mappo" aria-pressed="true">MAPPO</button><button data-v="rvo" aria-pressed="false">RVO</button><button data-v="apf" aria-pressed="false">APF</button></div>
     </div>
     <div class="grp"><label for="nRob">Robots <b id="nRobV">4</b></label><input type="range" id="nRob" min="2" max="12" value="4"></div>
-    <div class="grp"><label for="spd">Speed <b id="spdV">10 steps/s</b></label><input type="range" id="spd" min="1" max="30" value="10"></div>
-    <div class="row"><button class="btn primary" id="bPlay">Pause</button><button class="btn" id="bStep">Step</button></div>
-    <div class="row"><button class="btn" id="bRestart">Restart</button><button class="btn" id="bNew">New map</button></div>
-    <div class="grp"><div class="lab">Mouse tool</div>
-      <div class="seg" id="segTool"><button data-v="move" aria-pressed="true">Drag</button><button data-v="obst" aria-pressed="false">Obstacles</button></div>
+    <div class="grp"><label for="spd">Speed <b id="spdV">10</b></label><input type="range" id="spd" min="1" max="30" value="10"></div>
+    <div class="row"><button class="btn primary" id="bPlay">Pause</button><button class="btn" id="bStep">One step</button></div>
+    <div class="row"><button class="btn" id="bRestart">Start again</button><button class="btn" id="bNew">New map</button></div>
+    <div class="grp"><div class="lab">Mouse</div>
+      <div class="seg" id="segTool"><button data-v="move" aria-pressed="true">Move</button><button data-v="obst" aria-pressed="false">Add blocks</button></div>
     </div>
     <div>
-      <label class="tg"><input type="checkbox" id="tEndless"> Endless delivery (new goal on arrival)</label>
-      <label class="tg"><input type="checkbox" id="tRays" checked> Show sensor rays</label>
-      <label class="tg"><input type="checkbox" id="tTrails" checked> Show trails</label>
-      <label class="tg"><input type="checkbox" id="tHuman"> Drive robot 1 yourself</label>
-      <p class="note" id="humanNote" hidden>Arrow keys or WASD, or the pad below. The other robots treat you as one of the swarm.</p>
-      <div class="pad" id="pad" aria-label="Drive pad"></div>
+      <label class="tg"><input type="checkbox" id="tEndless"> Give new goals</label>
+      <label class="tg"><input type="checkbox" id="tRays" checked> Show sensors</label>
+      <label class="tg"><input type="checkbox" id="tTrails" checked> Show paths</label>
+      <input type="checkbox" id="tHuman" hidden>
+      <p class="note" id="humanNote" hidden>Click on the map to drive. The AI never saw a person before.</p>
     </div>
   </aside>
 </main>
 
 <style>
-.how{max-width:1360px;margin:0 auto;padding:6px max(4vw,16px) 40px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.how{max-width:1000px;margin:0 auto;padding:8px 16px 44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;text-align:center}
 .how div{border-top:1px solid var(--line);padding-top:12px}
-.how h2{margin:0 0 4px;font-size:18px}
-.how p{margin:0;color:var(--muted);font-size:15px}
+.how h2{margin:0 0 4px;font-size:19px;font-weight:800}
+.how p{margin:0;color:var(--muted);font-size:16px}
 @media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="how">
-  <div><h2>What a robot sees</h2><p>41 numbers: direction to its goal, a 16-ray range sensor (walls, obstacles, robots), its last move and the 3 nearest neighbours within 3 m. No map, no central computer.</p></div>
-  <div><h2>The brain</h2><p>One small network (41 → 128 → 128 → 9 moves) shared by every robot, trained with MAPPO and a corridor curriculum. That is why it runs with 2 or 12 robots without retraining.</p></div>
-  <div><h2>Rules vs learning</h2><p>RVO and APF are hand-written controllers. On this page, over 200 test runs: MAPPO reaches 89.5% on random maps and 87.0% in the corridor; RVO 19.5% and 1.5%; APF 20.0% and 0%.</p></div>
+  <div><h2>What a robot sees</h2><p>Its goal, 16 laser beams and the 3 closest robots. No map.</p></div>
+  <div><h2>The brain</h2><p>One small AI. All robots share it. It learned by trying again and again.</p></div>
+  <div><h2>AI vs rules</h2><p>In 200 tests the AI reached the goal 89% of the time (87% in the corridor). Rules: 20% or less.</p></div>
 </section>
 
 <script>
@@ -340,10 +336,10 @@ const COLORS = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), arena = $('arena');
 
-const st = {map:'random', pol:'mappo', n:4, speed:10, playing:true, tool:'move', endless:false, rays:true, trails:true, human:false};
+const st = {look:'steppe', map:'random', pol:'mappo', n:4, speed:10, playing:true, tool:'move', endless:false, rays:true, trails:true, human:false};
 const world = new World(Math.floor(Math.random()*1e9));
 let prev = null, trails = [], flashes = [], acc = 0, last = performance.now(), doneAt = null, finished = false;
-const keys = new Set(); let padDir = null;
+const keys = new Set(); let humanTarget = null;
 
 function snapshot(){ return world.pos.map(p=>p.slice()); }
 function newEpisode(fresh){
@@ -358,7 +354,10 @@ function humanAction(){
   let x = 0, y = 0;
   if (keys.has('ArrowLeft')||keys.has('a')) x--; if (keys.has('ArrowRight')||keys.has('d')) x++;
   if (keys.has('ArrowUp')||keys.has('w')) y++; if (keys.has('ArrowDown')||keys.has('s')) y--;
-  if (padDir) { x = padDir[0]; y = padDir[1]; }
+  if (!x && !y && humanTarget){   // tap-to-go: head for the point you tapped
+    const p = world.pos[world.human], dx = humanTarget[0] - p[0], dy = humanTarget[1] - p[1];
+    if (Math.hypot(dx, dy) < 0.2) humanTarget = null; else { x = dx; y = dy; }
+  } else if (x || y) humanTarget = null;
   if (!x && !y) return 0;
   let best = 0, bs = -9;
   for (let k = 1; k < 9; k++){ const s = (DIRS[k][0]*x + DIRS[k][1]*y)/Math.hypot(x,y); if (s > bs){ bs = s; best = k; } }
@@ -384,9 +383,9 @@ function simStep(){
   world.pos.forEach((p,i)=>{ trails[i].push(p.slice()); if (trails[i].length > 90) trails[i].shift(); });
   const team = world.done.filter((d,i)=>i !== world.human);
   if (!st.endless && doneAt === null && team.length && team.every(Boolean)) {
-    doneAt = world.t; showBanner(`All ${team.length} arrived · ${world.t} steps`, 'var(--good)'); finish();
+    doneAt = world.t; showBanner(`All ${team.length} robots made it in ${world.t} steps!`, 'var(--good)'); finish();
   } else if (!st.endless && doneAt === null && world.t >= 150) {
-    showBanner(`Time out · ${team.filter(Boolean).length} of ${team.length} arrived`, 'var(--warn)'); finish();
+    showBanner(`Time is up: ${team.filter(Boolean).length} of ${team.length} made it`, 'var(--warn)'); finish();
   }
   updateStats();
 }
@@ -409,15 +408,117 @@ function resize(){
 const ro = new ResizeObserver(resize); ro.observe(arena);
 const X = x => x*px, Y = y => cv.height - y*px;
 
+const LOOKS = {
+  night:{floor:'#F4F6F9', grid:'#E2E7EF', obst:'#44506A', shadow:'rgba(0,0,0,.10)', robotRing:'#fff', human:'#14213D', humanInk:'#fff', humanRing:'#7FB2F5', font:'"Space Grotesk"', style:'solid'},
+  clean:{floor:'#FFFFFF', grid:'#EEF1F5', obst:'#1F2937', shadow:'rgba(0,0,0,.06)', robotRing:'#fff', human:'#101418', humanInk:'#fff', humanRing:'#1C64C4', font:'Manrope', style:'solid'},
+  blueprint:{floor:'#103B7A', grid:'rgba(234,242,255,.10)', major:'rgba(234,242,255,.24)', obst:'#EAF2FF', robotRing:'#EAF2FF', human:'#FFD24A', humanInk:'#0A2A5E', humanRing:'#0A2A5E', font:'"IBM Plex Mono"', style:'outline'},
+  arcade:{floor:'#0B0B22', grid:'rgba(255,62,165,.16)', obst:'#3B2F9E', obstTop:'#6E5CF0', robotRing:'#0B0B22', human:'#FFE14D', humanInk:'#07071A', humanRing:'#FF3EA5', font:'"Press Start 2P"', style:'pixel', scan:true},
+  steppe:{floor:'#F3EBDD', grid:'rgba(138,90,43,.10)', obst:'#FBF4E6', ink:'#8A5A2B', shadow:'rgba(90,55,20,.18)', robotRing:'#fff', human:'#075E78', humanInk:'#FEC50C', humanRing:'#073B4A', font:'Nunito', style:'yurt', ornament:true},
+  sketch:{floor:'#FFFFFF', grid:'rgba(47,107,255,.16)', obst:'#26262C', robotRing:'#26262C', human:'#26262C', humanInk:'#fff', humanRing:'#2F6BFF', font:'Caveat', style:'hatch', margin:true},
+  mars:{floor:'#B5532B', grid:'rgba(0,0,0,0)', obst:'#7E3317', rim:'#D9794C', shadow:'rgba(40,10,0,.25)', robotRing:'#fff', human:'#F4EDE6', humanInk:'#1A0D08', humanRing:'#FF7A3D', font:'Orbitron', style:'crater', dust:true},
+  warehouse:{floor:'#D8D5CE', grid:'#C9C5BC', obst:'#2F3E55', ring:'#8FA3BF', shadow:'rgba(0,0,0,.16)', robotRing:'#fff', human:'#1B1B1D', humanInk:'#FFC400', humanRing:'#FFC400', font:'Oswald', style:'drum', hazard:true}
+};
+function drawFloor(T, k){
+  ctx.fillStyle = T.floor; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.lineWidth = 1;
+  for (let i = 1; i < L*2; i++){
+    const major = i % 2 === 0;
+    if (!major && !['outline','hatch','pixel'].includes(T.style)) continue;
+    ctx.strokeStyle = major && T.major ? T.major : T.grid;
+    ctx.beginPath(); ctx.moveTo(i*k/2,0); ctx.lineTo(i*k/2,cv.height); ctx.moveTo(0,i*k/2); ctx.lineTo(cv.width,i*k/2); ctx.stroke();
+  }
+  if (T.dust){   // mottled martian ground, fixed pattern
+    for (let i = 0; i < 160; i++){ const a = Math.sin(i*12.9898)*43758.5453, b = Math.sin(i*78.233)*12345.678;
+      const x = (a - Math.floor(a))*cv.width, y = (b - Math.floor(b))*cv.height, rr = (.05 + (i%7)*.04)*k;
+      ctx.fillStyle = i % 3 ? 'rgba(120,40,10,.18)' : 'rgba(240,150,100,.16)'; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.fill(); }
+  }
+  if (T.margin){ ctx.strokeStyle = 'rgba(230,60,60,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(.7*k,0); ctx.lineTo(.7*k,cv.height); ctx.stroke(); }
+  if (T.ornament){   // gold "koshkar muiz" (ram horn) band along the walls
+    const w = .26*k, step = .5*k;
+    ctx.fillStyle = '#075E78';
+    ctx.fillRect(0,0,cv.width,w); ctx.fillRect(0,cv.height-w,cv.width,w); ctx.fillRect(0,0,w,cv.height); ctx.fillRect(cv.width-w,0,w,cv.height);
+    ctx.strokeStyle = '#FEC50C'; ctx.lineWidth = Math.max(1.5, k*.022); ctx.lineCap = 'round';
+    const horn = (cx, cy, rot) => { ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot); const q = step*.22;
+      ctx.beginPath(); ctx.arc(-q,0,q,0,Math.PI,true); ctx.stroke(); ctx.beginPath(); ctx.arc(-q*1.35,-q*.1,q*.45,Math.PI*.2,Math.PI*1.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(q,0,q,Math.PI,0,true); ctx.stroke(); ctx.beginPath(); ctx.arc(q*1.35,-q*.1,q*.45,-Math.PI*.4,Math.PI*.8); ctx.stroke(); ctx.restore(); };
+    for (let x = step/2; x < cv.width; x += step){ horn(x, w/2+2, 0); horn(x, cv.height-w/2+2, Math.PI); }
+    for (let y = step*1.5; y < cv.height - step; y += step){ horn(w/2, y, -Math.PI/2); horn(cv.width-w/2, y, Math.PI/2); }
+  }
+  if (T.hazard){   // yellow-black safety stripes along the walls
+    const w = .12*k;
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,cv.width,cv.height); ctx.rect(w,w,cv.width-2*w,cv.height-2*w); ctx.clip('evenodd');
+    ctx.fillStyle = '#FFC400'; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle = '#1B1B1D';
+    for (let x = -cv.height; x < cv.width + cv.height; x += w*2){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+w,0); ctx.lineTo(x+w+cv.height,cv.height); ctx.lineTo(x+cv.height,cv.height); ctx.fill(); }
+    ctx.restore();
+  }
+}
+function drawObstacles(T, k){
+  for (const o of world.obs){
+    const x = X(o.x), y = Y(o.y), r = o.r*k;
+    if (T.style === 'pixel'){   // blocky 8-bit boulders
+      const c = .2*k;
+      for (let gx = Math.floor((o.x-o.r)/.2)*.2; gx < o.x+o.r; gx += .2) for (let gy = Math.floor((o.y-o.r)/.2)*.2; gy < o.y+o.r; gy += .2){
+        if (Math.hypot(gx+.1-o.x, gy+.1-o.y) > o.r) continue;
+        const top = gy+.1 - o.y > o.r*.35;
+        ctx.fillStyle = top ? T.obstTop : T.obst; ctx.fillRect(X(gx)+1, Y(gy+.2)+1, c-2, c-2);
+      }
+      continue;
+    }
+    if (T.style === 'hatch'){   // ink sketch with hatching
+      ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.clip();
+      ctx.strokeStyle = 'rgba(38,38,44,.55)'; ctx.lineWidth = 1.3;
+      for (let d = -2*r; d < 2*r; d += .11*k){ ctx.beginPath(); ctx.moveTo(x+d-r, y+r); ctx.lineTo(x+d+r, y-r); ctx.stroke(); }
+      ctx.restore();
+      ctx.strokeStyle = T.obst; ctx.lineWidth = Math.max(1.8, k*.024);
+      for (let pass = 0; pass < 2; pass++){ ctx.beginPath();
+        for (let a = 0; a <= 6.4; a += .25){ const j = 1 + .035*Math.sin(a*3 + o.x*7 + pass*2); const px = x + Math.cos(a)*r*j, py = y + Math.sin(a)*r*j; a ? ctx.lineTo(px,py) : ctx.moveTo(px,py); }
+        ctx.stroke(); }
+      continue;
+    }
+    if (T.style === 'outline'){
+      ctx.fillStyle = 'rgba(234,242,255,.10)'; ctx.strokeStyle = T.obst; ctx.lineWidth = Math.max(1.5, k*.02);
+      ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x-r*.3,y); ctx.lineTo(x+r*.3,y); ctx.moveTo(x,y-r*.3); ctx.lineTo(x,y+r*.3); ctx.stroke();
+      continue;
+    }
+    ctx.fillStyle = T.shadow; ctx.beginPath(); ctx.arc(x+.04*k, y+.05*k, r, 0, 7); ctx.fill();
+  }
+  if (['outline','pixel','hatch'].includes(T.style)) return;
+  for (const o of world.obs){
+    const x = X(o.x), y = Y(o.y), r = o.r*k;
+    ctx.fillStyle = T.obst; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+    if (T.style === 'yurt'){   // yurts seen from above: felt roof, poles, shanyrak
+      ctx.fillStyle = T.obst; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      ctx.strokeStyle = T.ink; ctx.lineWidth = Math.max(1.2, k*.014);
+      ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.stroke();
+      for (let a = 0; a < 6.28; a += Math.PI/8){ ctx.beginPath(); ctx.moveTo(x+Math.cos(a)*r*.3, y+Math.sin(a)*r*.3); ctx.lineTo(x+Math.cos(a)*r*.96, y+Math.sin(a)*r*.96); ctx.stroke(); }
+      ctx.fillStyle = '#C0392B'; ctx.beginPath(); ctx.arc(x,y,r*.3,0,7); ctx.fill();
+      ctx.strokeStyle = '#FEC50C'; ctx.lineWidth = Math.max(1.5, k*.02);
+      ctx.beginPath(); ctx.arc(x,y,r*.3,0,7); ctx.moveTo(x-r*.3,y); ctx.lineTo(x+r*.3,y); ctx.moveTo(x,y-r*.3); ctx.lineTo(x,y+r*.3); ctx.stroke();
+      continue;
+    }
+    if (T.style === 'crater'){   // craters: dark bowl, lit rim
+      ctx.fillStyle = T.obst; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      ctx.fillStyle = 'rgba(60,15,0,.35)'; ctx.beginPath(); ctx.arc(x+r*.12,y+r*.12,r*.72,0,7); ctx.fill();
+      ctx.strokeStyle = T.rim; ctx.lineWidth = Math.max(2, r*.14); ctx.beginPath(); ctx.arc(x,y,r*.93,Math.PI*.9,Math.PI*1.9); ctx.stroke();
+      continue;
+    }
+    if (T.style === 'drum'){   // oil drums seen from above
+      ctx.strokeStyle = T.ring; ctx.lineWidth = Math.max(1.5, k*.02);
+      ctx.beginPath(); ctx.arc(x,y,r*.82,0,7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y,r*.5,0,7); ctx.stroke();
+      ctx.fillStyle = T.ring; ctx.beginPath(); ctx.arc(x+r*.35,y-r*.35,Math.max(2,r*.1),0,7); ctx.fill();
+    }
+  }
+}
 function draw(alpha, time){
   const k = px;
-  ctx.fillStyle = '#F4F6F9'; ctx.fillRect(0,0,cv.width,cv.height);
-  ctx.strokeStyle = '#E2E7EF'; ctx.lineWidth = 1;
-  ctx.beginPath(); for (let i = 1; i < L; i++){ ctx.moveTo(i*k,0); ctx.lineTo(i*k,cv.height); ctx.moveTo(0,i*k); ctx.lineTo(cv.width,i*k); } ctx.stroke();
-  for (const o of world.obs){ ctx.fillStyle = 'rgba(0,0,0,.10)'; ctx.beginPath(); ctx.arc(X(o.x)+.04*k, Y(o.y)+.05*k, o.r*k, 0, 7); ctx.fill(); }
-  ctx.fillStyle = '#44506A'; for (const o of world.obs){ ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), o.r*k, 0, 7); ctx.fill(); }
+  const T = LOOKS[st.look];
+  drawFloor(T, k);
+  drawObstacles(T, k);
   const pos = world.pos.map((p,i)=>[prev[i][0]+(p[0]-prev[i][0])*alpha, prev[i][1]+(p[1]-prev[i][1])*alpha]);
-  const col = i => i === world.human ? '#14213D' : COLORS[i % COLORS.length];
+  const col = i => i === world.human ? T.human : COLORS[i % COLORS.length];
   // goals
   for (let i = 0; i < world.N; i++){
     if (i === world.human) continue;
@@ -465,15 +566,22 @@ function draw(alpha, time){
     ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), R*k*(1.2+1.8*f.t), 0, 7); ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  if (humanTarget && world.human >= 0){   // where YOU are heading
+    const tx = X(humanTarget[0]), ty = Y(humanTarget[1]), q = .22*k;
+    ctx.strokeStyle = T.humanRing; ctx.lineWidth = Math.max(2, k*.03); ctx.setLineDash([k*.08, k*.06]);
+    ctx.beginPath(); ctx.moveTo(X(pos[world.human][0]), Y(pos[world.human][1])); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(tx, ty, q, 0, 7); ctx.moveTo(tx - q*1.6, ty); ctx.lineTo(tx - q*.5, ty); ctx.moveTo(tx + q*.5, ty); ctx.lineTo(tx + q*1.6, ty);
+    ctx.moveTo(tx, ty - q*1.6); ctx.lineTo(tx, ty - q*.5); ctx.moveTo(tx, ty + q*.5); ctx.lineTo(tx, ty + q*1.6); ctx.stroke();
+  }
   // robots
   for (let i = 0; i < world.N; i++){
     const cx = X(pos[i][0]), cy = Y(pos[i][1]), r = R*k, me = i === world.human;
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(cx+.03*k, cy+.04*k, r, 0, 7); ctx.fill();
     ctx.globalAlpha = world.done[i] ? .55 : 1;
     ctx.fillStyle = col(i); ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
-    ctx.strokeStyle = me ? '#7FB2F5' : '#fff'; ctx.lineWidth = Math.max(2, k*(me ? .05 : .03)); ctx.stroke();
+    ctx.strokeStyle = me ? T.humanRing : T.robotRing; ctx.lineWidth = Math.max(2, k*(me ? .05 : .03)); ctx.stroke();
     const lm = world.lm[i], n = Math.hypot(lm[0], lm[1]);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = me ? T.humanInk : '#fff';
     if (world.done[i]){
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, k*.035); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(cx-.45*r, cy); ctx.lineTo(cx-.12*r, cy+.33*r); ctx.lineTo(cx+.48*r, cy-.3*r); ctx.stroke();
@@ -485,10 +593,11 @@ function draw(alpha, time){
     ctx.globalAlpha = 1;
     if (me){
       const fs = Math.max(12, k*.3), ly = cy - r*1.6 < fs*1.4 ? cy + r*1.6 + fs*.8 : cy - r*1.6;
-      ctx.font = `700 ${fs}px "Space Grotesk", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${fs}px ${T.font}, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText('YOU').width + fs*.8;
-      ctx.fillStyle = '#14213D'; ctx.beginPath(); ctx.roundRect(cx - tw/2, ly - fs*.75, tw, fs*1.5, fs*.75); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText('YOU', cx, ly + fs*.04);
+      const lx = Math.min(Math.max(cx, tw/2 + 4), cv.width - tw/2 - 4);
+      ctx.fillStyle = T.human; ctx.beginPath(); ctx.roundRect(lx - tw/2, ly - fs*.75, tw, fs*1.5, fs*.75); ctx.fill();
+      ctx.fillStyle = T.humanInk; ctx.fillText('YOU', lx, ly + fs*.04);
     }
   }
 }
@@ -498,6 +607,7 @@ function frame(now){
   if (st.playing){ acc += dt*st.speed/1000; while (acc >= 1){ simStep(); acc -= 1; } }
   for (const f of flashes) f.t += dt/450;
   draw(st.playing ? acc : 1, now);
+  if (LOOKS[st.look].scan){ ctx.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < cv.height; y += 4) ctx.fillRect(0, y, cv.width, 1.5); }
   requestAnimationFrame(frame);
 }
 
@@ -512,9 +622,9 @@ function seg(id, key, onChange){
 }
 seg('segMap', 'map', () => newEpisode(true));
 seg('segPol', 'pol', () => newEpisode(false));
-seg('segTool', 'tool', () => { $('hint').classList.remove('off'); $('hint').textContent = st.tool === 'move' ? 'Drag robots or goals' : 'Click to add an obstacle · click one to remove it'; });
+seg('segTool', 'tool', () => { $('hint').classList.remove('off'); $('hint').textContent = st.tool === 'move' ? 'Drag robots and goals with the mouse' : 'Click to add a block. Click a block to remove it'; });
 $('nRob').addEventListener('input', e => { st.n = +e.target.value; $('nRobV').textContent = st.n; newEpisode(true); });
-$('spd').addEventListener('input', e => { st.speed = +e.target.value; $('spdV').textContent = st.speed + ' steps/s'; });
+$('spd').addEventListener('input', e => { st.speed = +e.target.value; $('spdV').textContent = st.speed; });
 $('bPlay').addEventListener('click', () => { if (finished){ newEpisode(false); return; } st.playing = !st.playing; $('bPlay').textContent = st.playing ? 'Pause' : 'Play'; acc = 0; prev = snapshot(); });
 $('bStep').addEventListener('click', () => { if (finished) newEpisode(false); st.playing = false; $('bPlay').textContent = 'Play'; simStep(); });
 $('bRestart').addEventListener('click', () => newEpisode(false));
@@ -524,15 +634,13 @@ $('tRays').addEventListener('change', e => st.rays = e.target.checked);
 $('tTrails').addEventListener('change', e => st.trails = e.target.checked);
 $('tHuman').addEventListener('change', e => {
   st.human = e.target.checked; world.human = st.human ? 0 : -1; world.done[0] = false;
-  $('pad').classList.toggle('on', st.human); $('humanNote').hidden = !st.human; updateStats();
+  humanTarget = null; $('humanNote').hidden = !st.human;
+  arena.classList.toggle('driving', st.human);
+  $('bDrive').setAttribute('aria-pressed', st.human); $('bDrive').textContent = st.human ? 'Stop' : 'Play as a robot';
+  if (st.human){ arena.scrollIntoView({block:'nearest', behavior:'smooth'}); $('hint').classList.remove('off'); $('hint').textContent = 'Click where you want to go'; setTimeout(() => $('hint').classList.add('off'), 4000); }
+  updateStats();
 });
-const PAD = [[-1,1],[0,1],[1,1],[-1,0],null,[1,0],[-1,-1],[0,-1],[1,-1]], ARR = ['↖','↑','↗','←','·','→','↙','↓','↘'];
-$('pad').innerHTML = PAD.map((d,i) => `<button aria-label="move ${ARR[i]}" data-i="${i}">${ARR[i]}</button>`).join('');
-$('pad').querySelectorAll('button').forEach(b => {
-  const on = e => { e.preventDefault(); padDir = PAD[+b.dataset.i]; b.classList.add('active'); };
-  const off = () => { padDir = null; b.classList.remove('active'); };
-  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
-});
+$('bDrive').addEventListener('click', () => { const c = $('tHuman'); c.checked = !c.checked; c.dispatchEvent(new Event('change')); });
 addEventListener('keydown', e => {
   if (!st.human) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -547,6 +655,7 @@ function worldPt(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - 
 cv.addEventListener('pointerdown', e => {
   $('hint').classList.add('off');
   const [x, y] = worldPt(e);
+  if (st.human){ humanTarget = [x, y]; drag = {type:'target'}; cv.setPointerCapture(e.pointerId); return; }
   if (st.tool === 'obst'){
     const hit = world.obs.findIndex(o => Math.hypot(o.x - x, o.y - y) < o.r + .05);
     if (hit >= 0) world.obs.splice(hit, 1);
@@ -562,6 +671,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!drag) return;
   const [x, y] = worldPt(e), c = v => Math.min(Math.max(v, R), L - R);
+  if (drag.type === 'target'){ humanTarget = [c(x), c(y)]; return; }
   if (drag.type === 'robot'){ world.pos[drag.i] = [c(x), c(y)]; world.lm[drag.i] = [0,0]; prev[drag.i] = world.pos[drag.i].slice(); trails[drag.i] = [world.pos[drag.i].slice()]; }
   else { world.goal[drag.i] = [c(x), c(y)]; world.done[drag.i] = false; doneAt = null; $('banner').classList.remove('show'); if (finished){ finished = false; world.t = 0; $('bPlay').textContent = 'Play'; } }
 });
