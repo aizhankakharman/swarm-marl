@@ -1,0 +1,767 @@
+{
+ "main": {
+  "random": {
+   "success_rate": 0.0,
+   "success_ci95": 0.0,
+   "arrived_frac": 0.0005,
+   "coll_agent": 2.562,
+   "coll_obst": 8.366,
+   "collisions": 10.928,
+   "coll_per_robot": 2.732,
+   "makespan": null,
+   "path_efficiency": 0.2132766647952057,
+   "per_seed_success": [
+    0.0
+   ],
+   "n_seeds": 1,
+   "label": "Random"
+  },
+  "apf": {
+   "success_rate": 0.19,
+   "success_ci95": 0.034386690448486024,
+   "arrived_frac": 0.579,
+   "coll_agent": 0.0,
+   "coll_obst": 0.0,
+   "collisions": 0.0,
+   "coll_per_robot": 0.0,
+   "makespan": 43.873684210526314,
+   "path_efficiency": 0.8656844016391791,
+   "per_seed_success": [
+    0.19
+   ],
+   "n_seeds": 1,
+   "label": "APF (Khatib 1986)"
+  },
+  "apf_escape": {
+   "success_rate": 0.532,
+   "success_ci95": 0.04373708270106729,
+   "arrived_frac": 0.8395,
+   "coll_agent": 0.0,
+   "coll_obst": 0.472,
+   "collisions": 0.472,
+   "coll_per_robot": 0.118,
+   "makespan": 59.79323308270677,
+   "path_efficiency": 0.7564767764983322,
+   "per_seed_success": [
+    0.532
+   ],
+   "n_seeds": 1,
+   "label": "APF + escape"
+  },
+  "rvo": {
+   "success_rate": 0.208,
+   "success_ci95": 0.03557667262687729,
+   "arrived_frac": 0.6245,
+   "coll_agent": 0.576,
+   "coll_obst": 0.006,
+   "collisions": 0.582,
+   "coll_per_robot": 0.1455,
+   "makespan": 34.76923076923077,
+   "path_efficiency": 0.972856350003534,
+   "per_seed_success": [
+    0.208
+   ],
+   "n_seeds": 1,
+   "label": "RVO (ORCA family)"
+  },
+  "mappo": {
+   "success_rate": 0.8827999999999999,
+   "success_ci95": 0.029023845800307056,
+   "arrived_frac": 0.9681,
+   "coll_agent": 0.3256,
+   "coll_obst": 0.576,
+   "collisions": 0.9016,
+   "coll_per_robot": 0.2254,
+   "makespan": 57.983436864796694,
+   "path_efficiency": 0.732749548376846,
+   "coll_per_robot_ci95": 0.10635475311726787,
+   "per_seed_success": [
+    0.854,
+    0.876,
+    0.906,
+    0.912,
+    0.866
+   ],
+   "n_seeds": 5,
+   "label": "MAPPO (ours)"
+  },
+  "ippo": {
+   "success_rate": 0.8636000000000001,
+   "success_ci95": 0.05057490944490162,
+   "arrived_frac": 0.9641,
+   "coll_agent": 0.2612,
+   "coll_obst": 0.4716,
+   "collisions": 0.7328,
+   "coll_per_robot": 0.1832,
+   "makespan": 59.90591707347502,
+   "path_efficiency": 0.7201105667005467,
+   "coll_per_robot_ci95": 0.08066407508280869,
+   "per_seed_success": [
+    0.792,
+    0.874,
+    0.882,
+    0.91,
+    0.86
+   ],
+   "n_seeds": 5,
+   "label": "IPPO"
+  },
+  "mappo_blind": {
+   "success_rate": 0.7399999999999999,
+   "success_ci95": 0.020457397814319742,
+   "arrived_frac": 0.9251666666666667,
+   "coll_agent": 8.782,
+   "coll_obst": 1.6746666666666667,
+   "collisions": 10.456666666666665,
+   "coll_per_robot": 2.6141666666666663,
+   "makespan": 88.05907502981081,
+   "path_efficiency": 0.5662418205926488,
+   "coll_per_robot_ci95": 0.10798633737705458,
+   "per_seed_success": [
+    0.752,
+    0.738,
+    0.73
+   ],
+   "n_seeds": 3,
+   "label": "MAPPO, no neighbour sensing"
+  },
+  "mappo_curr": {
+   "success_rate": 0.8800000000000001,
+   "success_ci95": 0.01340869550702082,
+   "arrived_frac": 0.9673999999999999,
+   "coll_agent": 0.3184,
+   "coll_obst": 0.37520000000000003,
+   "collisions": 0.6936,
+   "coll_per_robot": 0.1734,
+   "makespan": 55.12456983496655,
+   "path_efficiency": 0.7458824439483844,
+   "coll_per_robot_ci95": 0.05174261257836717,
+   "per_seed_success": [
+    0.888,
+    0.888,
+    0.884,
+    0.86,
+    0.88
+   ],
+   "n_seeds": 5,
+   "label": "MAPPO + corridor curriculum"
+  },
+  "ippo_curr": {
+   "success_rate": 0.8907999999999999,
+   "success_ci95": 0.027527715129301984,
+   "arrived_frac": 0.9693999999999999,
+   "coll_agent": 0.3196,
+   "coll_obst": 0.2692,
+   "collisions": 0.5888000000000001,
+   "coll_per_robot": 0.14720000000000003,
+   "makespan": 55.738855036869076,
+   "path_efficiency": 0.7468438773372683,
+   "coll_per_robot_ci95": 0.07173343409502295,
+   "per_seed_success": [
+    0.88,
+    0.882,
+    0.908,
+    0.922,
+    0.862
+   ],
+   "n_seeds": 5,
+   "label": "IPPO + corridor curriculum"
+  }
+ },
+ "corridor": {
+  "random": {
+   "success_rate": 0.0,
+   "success_ci95": 0.0,
+   "arrived_frac": 0.0,
+   "coll_agent": 1.836,
+   "coll_obst": 9.676,
+   "collisions": 11.512,
+   "coll_per_robot": 2.878,
+   "makespan": null,
+   "path_efficiency": null,
+   "per_seed_success": [
+    0.0
+   ],
+   "n_seeds": 1,
+   "label": "Random"
+  },
+  "apf": {
+   "success_rate": 0.0,
+   "success_ci95": 0.0,
+   "arrived_frac": 0.132,
+   "coll_agent": 0.0,
+   "coll_obst": 0.0,
+   "collisions": 0.0,
+   "coll_per_robot": 0.0,
+   "makespan": null,
+   "path_efficiency": 0.7693906853943988,
+   "per_seed_success": [
+    0.0
+   ],
+   "n_seeds": 1,
+   "label": "APF (Khatib 1986)"
+  },
+  "apf_escape": {
+   "success_rate": 0.076,
+   "success_ci95": 0.02322810876502863,
+   "arrived_frac": 0.5635,
+   "coll_agent": 0.0,
+   "coll_obst": 0.282,
+   "collisions": 0.282,
+   "coll_per_robot": 0.0705,
+   "makespan": 108.8157894736842,
+   "path_efficiency": 0.4800644743520129,
+   "per_seed_success": [
+    0.076
+   ],
+   "n_seeds": 1,
+   "label": "APF + escape"
+  },
+  "rvo": {
+   "success_rate": 0.006,
+   "success_ci95": 0.006769239602791439,
+   "arrived_frac": 0.289,
+   "coll_agent": 0.048,
+   "coll_obst": 0.006,
+   "collisions": 0.054,
+   "coll_per_robot": 0.0135,
+   "makespan": 47.0,
+   "path_efficiency": 0.9544873346886898,
+   "per_seed_success": [
+    0.006
+   ],
+   "n_seeds": 1,
+   "label": "RVO (ORCA family)"
+  },
+  "mappo": {
+   "success_rate": 0.057600000000000005,
+   "success_ci95": 0.015714678862770313,
+   "arrived_frac": 0.5395000000000001,
+   "coll_agent": 0.5780000000000001,
+   "coll_obst": 2.7668,
+   "collisions": 3.3447999999999993,
+   "coll_per_robot": 0.8361999999999998,
+   "makespan": 79.82120065120066,
+   "path_efficiency": 0.6543059109090669,
+   "coll_per_robot_ci95": 0.41760582923959527,
+   "per_seed_success": [
+    0.056,
+    0.06,
+    0.078,
+    0.04,
+    0.054
+   ],
+   "n_seeds": 5,
+   "label": "MAPPO (ours)"
+  },
+  "ippo": {
+   "success_rate": 0.0704,
+   "success_ci95": 0.00967461526676901,
+   "arrived_frac": 0.5589,
+   "coll_agent": 0.37,
+   "coll_obst": 2.4308,
+   "collisions": 2.8008,
+   "coll_per_robot": 0.7002,
+   "makespan": 84.88427363025627,
+   "path_efficiency": 0.6343520689212159,
+   "coll_per_robot_ci95": 0.26009849051698664,
+   "per_seed_success": [
+    0.068,
+    0.064,
+    0.062,
+    0.082,
+    0.076
+   ],
+   "n_seeds": 5,
+   "label": "IPPO"
+  },
+  "mappo_curr": {
+   "success_rate": 0.9,
+   "success_ci95": 0.034988277939904416,
+   "arrived_frac": 0.9717,
+   "coll_agent": 0.5584,
+   "coll_obst": 0.2408,
+   "collisions": 0.7991999999999999,
+   "coll_per_robot": 0.19979999999999998,
+   "makespan": 64.46226621624491,
+   "path_efficiency": 0.6263510596731237,
+   "coll_per_robot_ci95": 0.03882678200244002,
+   "per_seed_success": [
+    0.852,
+    0.902,
+    0.9,
+    0.936,
+    0.91
+   ],
+   "n_seeds": 5,
+   "label": "MAPPO + corridor curriculum"
+  },
+  "ippo_curr": {
+   "success_rate": 0.9084,
+   "success_ci95": 0.040793920161710406,
+   "arrived_frac": 0.9742,
+   "coll_agent": 0.5319999999999999,
+   "coll_obst": 0.19760000000000003,
+   "collisions": 0.7296,
+   "coll_per_robot": 0.1824,
+   "makespan": 65.12813895977345,
+   "path_efficiency": 0.6285586516046112,
+   "coll_per_robot_ci95": 0.024871684442051765,
+   "per_seed_success": [
+    0.846,
+    0.924,
+    0.922,
+    0.916,
+    0.934
+   ],
+   "n_seeds": 5,
+   "label": "IPPO + corridor curriculum"
+  }
+ },
+ "scaling": {
+  "2": {
+   "apf": {
+    "success_rate": 0.42,
+    "success_ci95": 0.04326231061790389,
+    "arrived_frac": 0.625,
+    "coll_agent": 0.0,
+    "coll_obst": 0.0,
+    "collisions": 0.0,
+    "coll_per_robot": 0.0,
+    "makespan": 35.21904761904762,
+    "path_efficiency": 0.898981729161134,
+    "per_seed_success": [
+     0.42
+    ],
+    "n_seeds": 1,
+    "label": "APF (Khatib 1986)"
+   },
+   "apf_escape": {
+    "success_rate": 0.694,
+    "success_ci95": 0.04039350300233937,
+    "arrived_frac": 0.826,
+    "coll_agent": 0.0,
+    "coll_obst": 0.378,
+    "collisions": 0.378,
+    "coll_per_robot": 0.189,
+    "makespan": 44.65129682997118,
+    "path_efficiency": 0.8173254403742154,
+    "per_seed_success": [
+     0.694
+    ],
+    "n_seeds": 1,
+    "label": "APF + escape"
+   },
+   "rvo": {
+    "success_rate": 0.424,
+    "success_ci95": 0.043317685035098544,
+    "arrived_frac": 0.629,
+    "coll_agent": 0.286,
+    "coll_obst": 0.0,
+    "collisions": 0.286,
+    "coll_per_robot": 0.143,
+    "makespan": 31.52358490566038,
+    "path_efficiency": 0.9782839367894972,
+    "per_seed_success": [
+     0.424
+    ],
+    "n_seeds": 1,
+    "label": "RVO (ORCA family)"
+   },
+   "mappo": {
+    "success_rate": 0.9492,
+    "success_ci95": 0.009140619138767306,
+    "arrived_frac": 0.9743999999999999,
+    "coll_agent": 0.053200000000000004,
+    "coll_obst": 0.3636,
+    "collisions": 0.4168,
+    "coll_per_robot": 0.2084,
+    "makespan": 47.24452176616394,
+    "path_efficiency": 0.760519820249681,
+    "coll_per_robot_ci95": 0.08380276941044372,
+    "per_seed_success": [
+     0.936,
+     0.948,
+     0.954,
+     0.956,
+     0.952
+    ],
+    "n_seeds": 5,
+    "label": "MAPPO (ours)"
+   },
+   "ippo": {
+    "success_rate": 0.9432,
+    "success_ci95": 0.02463871273910222,
+    "arrived_frac": 0.9714,
+    "coll_agent": 0.0548,
+    "coll_obst": 0.398,
+    "collisions": 0.4528,
+    "coll_per_robot": 0.2264,
+    "makespan": 48.396442577418455,
+    "path_efficiency": 0.7497548692195108,
+    "coll_per_robot_ci95": 0.13039963984175726,
+    "per_seed_success": [
+     0.91,
+     0.962,
+     0.952,
+     0.958,
+     0.934
+    ],
+    "n_seeds": 5,
+    "label": "IPPO"
+   },
+   "mappo_blind": {
+    "success_rate": 0.866,
+    "success_ci95": 0.01909200000000002,
+    "arrived_frac": 0.9313333333333333,
+    "coll_agent": 1.3646666666666667,
+    "coll_obst": 0.7346666666666666,
+    "collisions": 2.0993333333333335,
+    "coll_per_robot": 1.0496666666666667,
+    "makespan": 69.99128039413041,
+    "path_efficiency": 0.5765571238355611,
+    "coll_per_robot_ci95": 0.06710760130152499,
+    "per_seed_success": [
+     0.878,
+     0.86,
+     0.86
+    ],
+    "n_seeds": 3,
+    "label": "MAPPO, no neighbour sensing"
+   }
+  },
+  "4": {
+   "apf": {
+    "success_rate": 0.19,
+    "success_ci95": 0.034386690448486024,
+    "arrived_frac": 0.579,
+    "coll_agent": 0.0,
+    "coll_obst": 0.0,
+    "collisions": 0.0,
+    "coll_per_robot": 0.0,
+    "makespan": 43.873684210526314,
+    "path_efficiency": 0.8656844016391791,
+    "per_seed_success": [
+     0.19
+    ],
+    "n_seeds": 1,
+    "label": "APF (Khatib 1986)"
+   },
+   "apf_escape": {
+    "success_rate": 0.532,
+    "success_ci95": 0.04373708270106729,
+    "arrived_frac": 0.8395,
+    "coll_agent": 0.0,
+    "coll_obst": 0.472,
+    "collisions": 0.472,
+    "coll_per_robot": 0.118,
+    "makespan": 59.79323308270677,
+    "path_efficiency": 0.7564767764983322,
+    "per_seed_success": [
+     0.532
+    ],
+    "n_seeds": 1,
+    "label": "APF + escape"
+   },
+   "rvo": {
+    "success_rate": 0.208,
+    "success_ci95": 0.03557667262687729,
+    "arrived_frac": 0.6245,
+    "coll_agent": 0.576,
+    "coll_obst": 0.006,
+    "collisions": 0.582,
+    "coll_per_robot": 0.1455,
+    "makespan": 34.76923076923077,
+    "path_efficiency": 0.972856350003534,
+    "per_seed_success": [
+     0.208
+    ],
+    "n_seeds": 1,
+    "label": "RVO (ORCA family)"
+   },
+   "mappo": {
+    "success_rate": 0.8827999999999999,
+    "success_ci95": 0.029023845800307056,
+    "arrived_frac": 0.9681,
+    "coll_agent": 0.3256,
+    "coll_obst": 0.576,
+    "collisions": 0.9016,
+    "coll_per_robot": 0.2254,
+    "makespan": 57.983436864796694,
+    "path_efficiency": 0.732749548376846,
+    "coll_per_robot_ci95": 0.10635475311726787,
+    "per_seed_success": [
+     0.854,
+     0.876,
+     0.906,
+     0.912,
+     0.866
+    ],
+    "n_seeds": 5,
+    "label": "MAPPO (ours)"
+   },
+   "ippo": {
+    "success_rate": 0.8636000000000001,
+    "success_ci95": 0.05057490944490162,
+    "arrived_frac": 0.9641,
+    "coll_agent": 0.2612,
+    "coll_obst": 0.4716,
+    "collisions": 0.7328,
+    "coll_per_robot": 0.1832,
+    "makespan": 59.90591707347502,
+    "path_efficiency": 0.7201105667005467,
+    "coll_per_robot_ci95": 0.08066407508280869,
+    "per_seed_success": [
+     0.792,
+     0.874,
+     0.882,
+     0.91,
+     0.86
+    ],
+    "n_seeds": 5,
+    "label": "IPPO"
+   },
+   "mappo_blind": {
+    "success_rate": 0.7399999999999999,
+    "success_ci95": 0.020457397814319742,
+    "arrived_frac": 0.9251666666666667,
+    "coll_agent": 8.782,
+    "coll_obst": 1.6746666666666667,
+    "collisions": 10.456666666666665,
+    "coll_per_robot": 2.6141666666666663,
+    "makespan": 88.05907502981081,
+    "path_efficiency": 0.5662418205926488,
+    "coll_per_robot_ci95": 0.10798633737705458,
+    "per_seed_success": [
+     0.752,
+     0.738,
+     0.73
+    ],
+    "n_seeds": 3,
+    "label": "MAPPO, no neighbour sensing"
+   }
+  },
+  "8": {
+   "apf": {
+    "success_rate": 0.038,
+    "success_ci95": 0.016759088853514677,
+    "arrived_frac": 0.48825,
+    "coll_agent": 0.0,
+    "coll_obst": 0.0,
+    "collisions": 0.0,
+    "coll_per_robot": 0.0,
+    "makespan": 56.78947368421053,
+    "path_efficiency": 0.7862480266759453,
+    "per_seed_success": [
+     0.038
+    ],
+    "n_seeds": 1,
+    "label": "APF (Khatib 1986)"
+   },
+   "apf_escape": {
+    "success_rate": 0.232,
+    "success_ci95": 0.036999484363974586,
+    "arrived_frac": 0.808,
+    "coll_agent": 0.098,
+    "coll_obst": 1.464,
+    "collisions": 1.562,
+    "coll_per_robot": 0.19525,
+    "makespan": 85.30172413793103,
+    "path_efficiency": 0.6540947351778185,
+    "per_seed_success": [
+     0.232
+    ],
+    "n_seeds": 1,
+    "label": "APF + escape"
+   },
+   "rvo": {
+    "success_rate": 0.038,
+    "success_ci95": 0.016759088853514677,
+    "arrived_frac": 0.5875,
+    "coll_agent": 2.154,
+    "coll_obst": 0.036,
+    "collisions": 2.19,
+    "coll_per_robot": 0.27375,
+    "makespan": 42.73684210526316,
+    "path_efficiency": 0.9573987555101913,
+    "per_seed_success": [
+     0.038
+    ],
+    "n_seeds": 1,
+    "label": "RVO (ORCA family)"
+   },
+   "mappo": {
+    "success_rate": 0.72,
+    "success_ci95": 0.0861189061820922,
+    "arrived_frac": 0.9580500000000001,
+    "coll_agent": 1.2576,
+    "coll_obst": 1.6436,
+    "collisions": 2.9012000000000002,
+    "coll_per_robot": 0.36265000000000003,
+    "makespan": 77.33474932652153,
+    "path_efficiency": 0.6648164784552196,
+    "coll_per_robot_ci95": 0.14298588820637603,
+    "per_seed_success": [
+     0.696,
+     0.678,
+     0.82,
+     0.772,
+     0.634
+    ],
+    "n_seeds": 5,
+    "label": "MAPPO (ours)"
+   },
+   "ippo": {
+    "success_rate": 0.704,
+    "success_ci95": 0.10653995684812341,
+    "arrived_frac": 0.9546999999999999,
+    "coll_agent": 1.2256,
+    "coll_obst": 1.5524,
+    "collisions": 2.778,
+    "coll_per_robot": 0.34725,
+    "makespan": 80.05109901606345,
+    "path_efficiency": 0.6540964400180662,
+    "coll_per_robot_ci95": 0.13044626689292418,
+    "per_seed_success": [
+     0.564,
+     0.71,
+     0.746,
+     0.816,
+     0.684
+    ],
+    "n_seeds": 5,
+    "label": "IPPO"
+   },
+   "mappo_blind": {
+    "success_rate": 0.45999999999999996,
+    "success_ci95": 0.02204554267873664,
+    "arrived_frac": 0.9043333333333333,
+    "coll_agent": 42.61066666666667,
+    "coll_obst": 3.754,
+    "collisions": 46.364666666666665,
+    "coll_per_robot": 5.795583333333333,
+    "makespan": 108.52335991507879,
+    "path_efficiency": 0.5628734016481284,
+    "coll_per_robot_ci95": 1.0634691899013942,
+    "per_seed_success": [
+     0.46,
+     0.448,
+     0.472
+    ],
+    "n_seeds": 3,
+    "label": "MAPPO, no neighbour sensing"
+   }
+  },
+  "16": {
+   "apf": {
+    "success_rate": 0.0,
+    "success_ci95": 0.0,
+    "arrived_frac": 0.351375,
+    "coll_agent": 0.0,
+    "coll_obst": 0.0,
+    "collisions": 0.0,
+    "coll_per_robot": 0.0,
+    "makespan": null,
+    "path_efficiency": 0.6653509623971928,
+    "per_seed_success": [
+     0.0
+    ],
+    "n_seeds": 1,
+    "label": "APF (Khatib 1986)"
+   },
+   "apf_escape": {
+    "success_rate": 0.026,
+    "success_ci95": 0.013948812021100578,
+    "arrived_frac": 0.721375,
+    "coll_agent": 0.454,
+    "coll_obst": 9.414,
+    "collisions": 9.868,
+    "coll_per_robot": 0.61675,
+    "makespan": 119.46153846153847,
+    "path_efficiency": 0.5233317105179187,
+    "per_seed_success": [
+     0.026
+    ],
+    "n_seeds": 1,
+    "label": "APF + escape"
+   },
+   "rvo": {
+    "success_rate": 0.0,
+    "success_ci95": 0.0,
+    "arrived_frac": 0.52425,
+    "coll_agent": 3.928,
+    "coll_obst": 0.234,
+    "collisions": 4.162,
+    "coll_per_robot": 0.260125,
+    "makespan": null,
+    "path_efficiency": 0.9338962763919663,
+    "per_seed_success": [
+     0.0
+    ],
+    "n_seeds": 1,
+    "label": "RVO (ORCA family)"
+   },
+   "mappo": {
+    "success_rate": 0.2432,
+    "success_ci95": 0.17454496088584168,
+    "arrived_frac": 0.9050750000000001,
+    "coll_agent": 4.9964,
+    "coll_obst": 9.1748,
+    "collisions": 14.171200000000002,
+    "coll_per_robot": 0.8857000000000002,
+    "makespan": 107.53138131728551,
+    "path_efficiency": 0.5667415212020348,
+    "coll_per_robot_ci95": 0.4512566964358753,
+    "per_seed_success": [
+     0.258,
+     0.188,
+     0.472,
+     0.246,
+     0.052
+    ],
+    "n_seeds": 5,
+    "label": "MAPPO (ours)"
+   },
+   "ippo": {
+    "success_rate": 0.3376,
+    "success_ci95": 0.11537346386479001,
+    "arrived_frac": 0.924025,
+    "coll_agent": 4.8704,
+    "coll_obst": 8.6508,
+    "collisions": 13.521199999999999,
+    "coll_per_robot": 0.8450749999999999,
+    "makespan": 106.04012615622942,
+    "path_efficiency": 0.5589673896611124,
+    "coll_per_robot_ci95": 0.31401145869543323,
+    "per_seed_success": [
+     0.174,
+     0.316,
+     0.374,
+     0.43,
+     0.394
+    ],
+    "n_seeds": 5,
+    "label": "IPPO"
+   },
+   "mappo_blind": {
+    "success_rate": 0.104,
+    "success_ci95": 0.05091200000000001,
+    "arrived_frac": 0.8415416666666666,
+    "coll_agent": 210.42999999999998,
+    "coll_obst": 10.159999999999998,
+    "collisions": 220.59,
+    "coll_per_robot": 13.786875,
+    "makespan": 129.6559714795009,
+    "path_efficiency": 0.5598145469574387,
+    "coll_per_robot_ci95": 1.517350113281299,
+    "per_seed_success": [
+     0.088,
+     0.136,
+     0.088
+    ],
+    "n_seeds": 3,
+    "label": "MAPPO, no neighbour sensing"
+   }
+  }
+ }
+}
