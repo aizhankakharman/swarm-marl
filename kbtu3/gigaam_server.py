@@ -53,30 +53,32 @@ else:
         if isinstance(res, dict): return res.get('text', '')
         return str(res)
 
-# ---------- English: Whisper with a short hint, so it expects our kind of sentences
+# ---------- English: Whisper (plain, no prompt: a prompt made it write nonsense in new transformers versions)
 whisper = None
-HINT = 'Robot one, go to room 388. Robot two, go to room 321. Robot three, go to room 312. Robot four, go to room 336. Robot three, stop. All robots, go to the lobby. Go to the toilet. All robots, go home.'
 def transcribe_en(path):
     global whisper
     if args.mock: return 'robot one go to three eight eight'
-    import soundfile as sf
-    from transformers import pipeline
+    import soundfile as sf, torch
+    from transformers import WhisperProcessor, WhisperForConditionalGeneration
     if whisper is None:
         print('loading', args.whisper, '...')
-        whisper = pipeline('automatic-speech-recognition', model=args.whisper, device='cpu')
+        whisper = (WhisperProcessor.from_pretrained(args.whisper), WhisperForConditionalGeneration.from_pretrained(args.whisper).eval())
+    proc, model = whisper
     audio, sr = sf.read(path, dtype='float32')
     if audio.ndim > 1: audio = audio.mean(axis=1)
-    kw = {}
-    try:
-        kw['prompt_ids'] = whisper.tokenizer.get_prompt_ids(HINT, return_tensors='pt')
-    except Exception:
-        pass
-    try:
-        out = whisper({'raw': audio, 'sampling_rate': sr}, generate_kwargs=kw)
-    except Exception:
-        out = whisper({'raw': audio, 'sampling_rate': sr})      # older versions without prompt support
-    text = out['text'] if isinstance(out, dict) else str(out)
-    return text.replace(HINT, '').strip()
+    peak = float(abs(audio).max()) if len(audio) else 0.0
+    if peak < 1e-3: return ''                                   # silence
+    audio = audio / peak * 0.9                                  # same loudness every time
+    if sr != 16000:                                             # Whisper needs 16 kHz
+        import numpy as np
+        n = int(len(audio) * 16000 / sr); audio = np.interp(np.linspace(0, len(audio) - 1, n), np.arange(len(audio)), audio).astype('float32'); sr = 16000
+    feats = proc(audio, sampling_rate=sr, return_tensors='pt').input_features
+    with torch.no_grad():
+        ids = model.generate(feats, max_new_tokens=40, num_beams=1)
+    text = proc.batch_decode(ids, skip_special_tokens=True)[0].strip()
+    if len(text.split()) > 20: text = ''                        # a long text = the model made it up
+    print('English heard:', text)
+    return text
 
 class Handler(BaseHTTPRequestHandler):
     def cors(self):

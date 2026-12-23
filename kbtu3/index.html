@@ -65,7 +65,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     </div>
     <div class="sec">
       <div class="lab">Voice language</div>
-      <div class="seg" id="lang"><button data-l="en-US" class="sel">English</button><button data-l="kk-KZ">Kazakh</button><button data-l="ru-RU">Russian</button></div>
+      <div class="seg" id="lang"><button data-l="en-US" class="sel">English</button><button data-l="kk-KZ">Kazakh</button></div>
     </div>
     <div class="sec">
       <div class="lab">Speech recognition</div>
@@ -103,7 +103,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <div><b id="sBump">0</b><span>bumps</span></div>
       <div><b id="sHelp">0</b><span>route help</span></div>
     </div>
-    <p class="note">Google voice works in Google Chrome and needs the internet. The local model works on your own computer, start gigaam_server.py first (GigaAM for Kazakh and Russian, Whisper for English). If the voice is not clear, type the command.</p>
+    <p class="note">Google voice works in Google Chrome and needs the internet. The local model works on your own computer, start gigaam_server.py first (GigaAM for Kazakh, Whisper for English). If the voice is not clear, type the command.</p>
   </div>
 </div>
 
@@ -738,7 +738,7 @@ const NUMS = NUMS0.map(([w, v]) => [plain(w), v]).sort((a, b) => b[0].length - a
 const EN_NUM = {zero:0,oh:0,one:1,won:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,
   fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
 const EN_ORD = {first:1,second:2,third:3,fourth:4,forth:4};
-const ROBOT_WORD = /^(робот|robot|robert|roberto|robo|rob|робот|rabbit|robin|roebuck|ro?bott?)/;
+const ROBOT_WORD = /^(робот|robot|robert|roberto|robo|rob|rabbit|robin|roebuck|ro?bott?|about|abot|rowboat|ribbon)/;
 const NEAR_ROBOT = {to:2, too:2, tree:3, free:3, for:4, fore:4, won:1};   // what recognizers hear after "robot"
 const PLACE_WORDS = [[/лобби|фойе|кирберис|кириберис|холл|вестибюл|lobby|entrance|foyer|hall/,'lobby'],
                      [/туалет|туалет|дарет|ажет|toilet|restroom|bathroom|wc|washroom|loo/,'toilet']];
@@ -881,7 +881,7 @@ let engine = 'google', gigaRec = null;
 async function gigaCheck(){
   try {
     const r = await fetch(GIGA + '/health'); const j = await r.json();
-    $('engNote').innerHTML = `<span style="color:var(--good)">Local speech model is ready: ${j.model}. Kazakh and Russian go to GigaAM, English goes to Whisper.</span>`; return true;
+    $('engNote').innerHTML = `<span style="color:var(--good)">Local speech model is ready: ${j.model}. Kazakh goes to GigaAM, English goes to Whisper.</span>`; return true;
   } catch (e) {
     $('engNote').innerHTML = '<span style="color:var(--warn)">The local speech model is not running. In Terminal: python3 gigaam_server.py, then try again.</span>'; return false;
   }
@@ -902,7 +902,7 @@ async function gigaListen(){
   catch (e) { $('heard').innerHTML = '<span class="bad">The microphone is blocked. Open the website in Google Chrome and press Allow for the microphone.</span>'; return; }
   const chunks = []; gigaRec = new MediaRecorder(stream);
   gigaRec.ondataavailable = e => chunks.push(e.data);
-  gigaRec.onstart = () => { $('mic').classList.add('on'); $('micTxt').textContent = 'Recording... press again to stop'; };
+  gigaRec.onstart = () => { $('mic').classList.add('on'); $('micTxt').textContent = 'Listening... speak now'; };
   gigaRec.onstop = async () => {
     stream.getTracks().forEach(t => t.stop()); gigaRec = null; clearTimeout(gigaTimer);
     $('mic').classList.remove('on'); $('micTxt').textContent = 'Thinking...';
@@ -915,7 +915,18 @@ async function gigaListen(){
     } catch (e) { $('heard').innerHTML = `<span class="bad">Speech model error: ${e.message}</span>`; }
     $('micTxt').textContent = 'Press and speak';
   };
-  gigaRec.start(); var gigaTimer = setTimeout(() => gigaRec && gigaRec.stop(), 6000);   // stop by itself after 6 s
+  gigaRec.start(); var gigaTimer = setTimeout(() => gigaRec && gigaRec.stop(), 7000);   // at most 7 s
+  // stop by itself 0.8 s after you finish speaking
+  const vac = new AudioContext(), an = vac.createAnalyser(); an.fftSize = 1024; vac.createMediaStreamSource(stream).connect(an);
+  const vb = new Float32Array(an.fftSize), t0 = performance.now(); let spoke = false, quietSince = 0;
+  const watch = () => {
+    if (!gigaRec) { vac.close(); return; }
+    an.getFloatTimeDomainData(vb); let e = 0; for (const v of vb) e += v * v; const loud = Math.sqrt(e / vb.length) > 0.02, now = performance.now();
+    if (loud) { spoke = true; quietSince = 0; } else if (spoke && !quietSince) quietSince = now;
+    if (spoke && quietSince && now - quietSince > 800 && now - t0 > 1200) { gigaRec.stop(); vac.close(); return; }
+    requestAnimationFrame(watch);
+  };
+  watch();
 }
 document.querySelectorAll('#engine button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#engine button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); engine = b.dataset.e;
