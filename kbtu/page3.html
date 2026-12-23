@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KBTU robot helpers: 3rd floor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<style>
+/* colours: same arcade night look as our swarm playground */
+:root{color-scheme:dark;--bg:#08081C;--panel:#14133A;--line:#2E2A6B;--ink:#FFFFFF;--muted:#B9B5E8;--acc:#FF3EA5;--btn:#262460;--good:#2BD67B;--warn:#FFB13B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+.wrap{max-width:1260px;margin:0 auto;padding:22px 18px 40px}
+header{text-align:center;margin-bottom:14px}
+h1{margin:0;font-size:32px;font-weight:800}
+header p{margin:6px 0 0;color:var(--muted);font-size:16px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+@media(max-width:980px){.main{grid-template-columns:1fr}}
+.mapbox{background:#fff;border-radius:16px;overflow:hidden;position:relative}
+canvas{display:block;width:100%;height:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.sec{margin-bottom:16px}
+.lab{font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+button{font:inherit;border:0;border-radius:10px;padding:9px 12px;background:var(--btn);color:#fff;cursor:pointer;font-weight:600}
+button:hover{filter:brightness(1.2)}
+.mic{width:100%;padding:16px;font-size:20px;background:var(--acc);display:flex;align-items:center;justify-content:center;gap:10px}
+.mic.on{background:#E02525;animation:pulse 1s infinite}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+.dot{width:14px;height:14px;border-radius:50%;background:#fff}
+.floors{margin-bottom:10px}.floors button{font-size:15px}.floors small{display:block;font-weight:400;font-size:11px;color:#d8d4ff}
+.seg{display:flex;gap:6px}.seg button{flex:1}.seg button.sel{background:var(--acc)}
+.row{display:flex;gap:6px}
+input[type=text]{flex:1;font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0B0B22;color:#fff}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.heard{background:#0B0B22;border-radius:10px;padding:10px;min-height:64px;font-size:15px;line-height:1.4}
+.heard .h{color:var(--muted)} .heard .ok{color:var(--good);font-weight:700} .heard .bad{color:var(--warn);font-weight:700}
+.ex{display:flex;flex-direction:column;gap:5px}
+.ex button{text-align:left;font-weight:400;font-size:14px;background:#0B0B22;border:1px solid var(--line)}
+.robots div{display:flex;align-items:center;gap:8px;font-size:14px;padding:4px 0}
+.robots i{width:16px;height:16px;border-radius:50%;flex:none;display:inline-block}
+.stats{display:flex;justify-content:space-between;text-align:center}
+.stats b{display:block;font-size:22px}.stats span{font-size:12px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);line-height:1.45;margin-top:14px}
+.info{margin-top:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.info{grid-template-columns:1fr}}
+.info div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;line-height:1.5;color:var(--muted)}
+.info b{color:#fff;display:block;margin-bottom:4px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>KBTU robot helpers: 3rd floor</h1>
+  <p>Four robots wait in the main lobby. Tell them which room to go to, with your voice, in English or Kazakh.</p>
+</header>
+
+<div class="main">
+  <div>
+    <div class="mapbox"><canvas id="cv" width="840" height="850"></canvas></div>
+  </div>
+
+  <div class="panel">
+    <div class="sec">
+      <button class="mic" id="mic"><span class="dot"></span><span id="micTxt">Press and speak</span></button>
+    </div>
+    <div class="sec">
+      <div class="lab">Voice language</div>
+      <div class="seg" id="lang"><button data-l="en-US" class="sel">English</button><button data-l="kk-KZ">Kazakh</button></div>
+    </div>
+    <div class="sec">
+      <div class="lab">What the robots heard</div>
+      <div class="heard" id="heard"><span class="h">Say a command, for example: “Robot one, go to 388”.</span></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Or type a command</div>
+      <div class="row"><input type="text" id="txt" placeholder="Robot two, go to 321"><button id="send">Send</button></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Try these</div>
+      <div class="ex" id="ex"></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Robots</div>
+      <div class="robots" id="robots"></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Students in the corridors: <span id="nStud">8</span></div>
+      <input type="range" id="stud" min="0" max="40" value="8">
+      <div class="row" style="margin-top:8px"><button id="brk" style="flex:1">Break time</button><button id="les" style="flex:1">Lesson time</button></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Speed: <span id="spdTxt">20</span> steps per second</div>
+      <input type="range" id="spd" min="5" max="60" value="20">
+    </div>
+    <div class="stats">
+      <div><b id="sTime">0 s</b><span>robot time</span></div>
+      <div><b id="sDone">0</b><span>deliveries</span></div>
+      <div><b id="sBump">0</b><span>bumps</span></div>
+      <div><b id="sHelp">0</b><span>route help</span></div>
+    </div>
+    <p class="note">Voice works in Google Chrome, it needs internet and a microphone. If the voice is not clear, type the command.</p>
+  </div>
+</div>
+
+<div class="info">
+  <div><b>The map</b>Drawn by our program from the official KBTU plan of the 3rd floor. Dark lines are walls, orange marks are doors, blue is the corridor, white are rooms.</div>
+  <div><b>The route</b>A route planner finds the shortest way along the corridor and through the right door, and gives each robot a point about 2 m ahead.</div>
+  <div><b>The driving</b>Our trained MAPPO network drives each robot to that point and makes way for other robots and for students.</div>
+</div>
+</div>
+
+<script>
+/*SIM_JS*/
+/*CORE_JS*/
+const DATA = /*FLOOR_JSON*/;
+const CLEAN = "/*CLEAN*/";
+const ALL_ROOMS = /*ALL_ROOMS*/;
+const WEIGHTS = "/*WEIGHTS*/";
+
+// ---------------- setup
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const COLORS = ['#2F7BFF', '#FF7A1A', '#18B45B', '#E33C9A'];
+const Ms = {}; for (const f in DATA.floors) Ms[f] = KBTU.buildMap(DATA.floors[f]);
+const rng = SIM.mulberry32(Date.now() & 0xffff);
+const actor = SIM.makeActor(WEIGHTS);
+const policy = o => SIM.sample(actor(o), rng);
+let world = new KBTU.Building(Ms, DATA, rng);
+world.setStudents(8);
+let deliveries = 0, lang = 'en-US', view = 3;
+const cleanMap = new Image(); cleanMap.src = 'data:image/png;base64,' + CLEAN;
+function floorButtons(){ return;
+  const kk = false;   // the website text is always English
+  $('floors').innerHTML = world.floors.map(f => {
+    const n = world.robots.filter(r => r.floor === f && r.ride === 0).length;
+    return `<button data-f="${f}" class="${f === view ? 'sel' : ''}">${kk ? f + '-қабат' : 'Floor ' + f}<small>${n ? n + (kk ? ' робот' : (n > 1 ? ' robots' : ' robot')) : '&nbsp;'}</small></button>`;
+  }).join('');
+  $('floors').querySelectorAll('button').forEach(b => b.onclick = () => { view = +b.dataset.f; fit(); floorButtons(); });
+}
+
+// ---------------- understanding a command (English, Kazakh, also Russian words)
+// speech recognition often drops Kazakh letters (ү -> у, і -> и ...), so we compare words in a simple form
+const plain = t => t.toLowerCase().replace(/ё/g, 'е').replace(/[үұ]/g, 'у').replace(/і/g, 'и').replace(/(?<=[а-я])i|i(?=[а-я])/g, 'и').replace(/ө/g, 'о').replace(/қ/g, 'к')
+  .replace(/ғ/g, 'г').replace(/ң/g, 'н').replace(/ә/g, 'а').replace(/һ/g, 'х').replace(/ы/g, 'и');
+const NUMS = [   // word stem, value (Kazakh and Russian, in the simple form)
+  ['жиырма',20],['отыз',30],['кырык',40],['елу',50],['алпыс',60],['жетпис',70],['сексен',80],['токсан',90],['жуз',100],
+  ['бир',1],['еки',2],['уш',3],['торт',4],['бес',5],['алти',6],['жети',7],['сегиз',8],['тогиз',9],['он',10],
+  ['двадцат',20],['тридцат',30],['сорок',40],['пятьдесят',50],['шестьдесят',60],['семьдесят',70],['восемьдесят',80],['девяност',90],
+  ['сто',100],['двест',200],['трист',300],['четырест',400],['пятьсот',500],
+  ['один',1],['одна',1],['два',2],['три',3],['четыр',4],['пят',5],['шест',6],['сем',7],['восем',8],['девят',9],['десят',10],
+  ['одиннадцат',11],['двенадцат',12],['тринадцат',13],['четырнадцат',14],['пятнадцат',15],['шестнадцат',16],['семнадцат',17],['восемнадцат',18],['девятнадцат',19],
+];
+const ORD = [['бириншы',1],['биринши',1],['екинши',2],['ушинши',3],['тортинши',4],['перв',1],['втор',2],['трет',3],['четверт',4]];
+const EN_NUM = {zero:0,oh:0,one:1,won:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,
+  fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
+const EN_ORD = {first:1,second:2,third:3,fourth:4,forth:4};
+const ROBOT_WORD = /^(робот|robot|robert|roberto|robo|rob|робот)/;
+const NEAR_ROBOT = {to:2, too:2, tree:3, free:3, for:4, fore:4, won:1};   // what recognizers hear after "robot"
+const PLACE_WORDS = [[/лобби|фойе|кирберис|кириберис|холл|вестибюл|lobby|entrance|foyer|hall/,'lobby'],
+                     [/туалет|туалет|дарет|ажет|toilet|restroom|bathroom|wc|washroom|loo/,'toilet'],
+                     [/батис|west|запад/,'west'], [/шигис|east|восток/,'east']];
+
+function numOf(tok){
+  if (/^\d+/.test(tok)) return +tok.match(/^\d+/)[0];
+  if (tok in EN_NUM) return EN_NUM[tok];
+  for (const [s, v] of ORD) if (tok.startsWith(s)) return null;
+  for (const [s, v] of NUMS) if (tok.startsWith(s)) { if (s === 'он' && tok.length > 4) return null; if (s === 'сем' && tok.startsWith('семьдес')) continue; return v; }
+  return null;
+}
+function readNumber(toks){
+  const vals = toks.map(numOf);
+  for (let i = 0; i + 2 < vals.length; i++)                     // "three eight eight" or "3 8 8"
+    if ([0, 1, 2].every(k => vals[i + k] !== null && vals[i + k] < 10)) return vals[i] * 100 + vals[i + 1] * 10 + vals[i + 2];
+  for (let i = 0; i + 1 < vals.length; i++) {                   // "three eighty eight", "three twenty one", "three ten"
+    const a = vals[i], b = vals[i + 1];
+    if (a !== null && a >= 1 && a < 10 && b !== null && b >= 10 && b < 100 && vals[i - 1] == null) {
+      const c = vals[i + 2]; return a * 100 + b + (b % 10 === 0 && b >= 20 && c !== null && c < 10 ? c : 0);
+    }
+  }
+  let best = null, total = 0, cur = 0, inNum = false;            // "three hundred eighty eight", "уш жуз сексен сегиз"
+  const flush = () => { const n = total + cur; if (inNum && (best === null || n > best)) best = n; total = 0; cur = 0; inNum = false; };
+  for (const v of vals) {
+    if (v === null) { flush(); continue; }
+    inNum = true;
+    if (v === 100) { total += (cur || 1) * 100; cur = 0; }
+    else if (v >= 200) { total += v; cur = 0; }
+    else cur += v;
+  }
+  flush(); return best;
+}
+function parse(text){
+  const t = plain(text).replace(/[.,!?;:«»“”"']/g, ' ').replace(/-/g, ' ').replace(/\bno\.?\s*/g, '');
+  let toks = t.split(/\s+/).filter(Boolean).filter(w => !['and', 'number', 'room', 'the', 'и', 'номер', 'аудитория', 'аудиторияга', 'кабинет'].includes(w));
+  let robots = null, action = 'go', dest = null;
+  if (/барлик|барлиг|(^|\s)бари|all\b|everyone|everybody|(^|\s)все(\s|$)|(^|\s)всем/.test(t)) robots = [0, 1, 2, 3];
+  for (let i = 0; i < toks.length && !robots; i++) {
+    const tk = toks[i];
+    for (const [s, v] of ORD) if (tk.startsWith(s)) robots = [v - 1];
+    if (tk in EN_ORD) robots = [EN_ORD[tk] - 1];
+    if (robots) { toks.splice(i, 1); break; }
+    if (ROBOT_WORD.test(tk)) {
+      for (const j of [i + 1, i - 1]) {
+        if (j < 0 || j >= toks.length) continue;
+        let v = numOf(toks[j]); if (v === null && j === i + 1 && toks[j] in NEAR_ROBOT) v = NEAR_ROBOT[toks[j]];
+        if (v !== null && v >= 1 && v <= 4) { robots = [v - 1]; toks.splice(Math.min(i, j), 2); break; }
+      }
+      if (robots) break;
+    }
+  }
+  if (!robots && /роботтар|роботы|robots/.test(t)) robots = [0, 1, 2, 3];
+  if (/токта|stop|halt|wait|стоп|стой|остановись/.test(t)) action = 'stop';
+  else if (/кайт|орнин|орна|уйге|home|base|go back|come back|домой|назад|вернись|вернитесь/.test(t)) action = 'home';
+  if (action === 'go') {
+    for (const [re, name] of PLACE_WORDS) if (re.test(t)) dest = name;
+    if (!dest) { const n = readNumber(toks.filter(x => !ROBOT_WORD.test(x))); if (n !== null) dest = String(n); }
+  }
+  return { robots, action, dest };
+}
+function nearestIdle(name){     // no robot named: send the closest free one
+  const p = world.point(name), f = world.roomFloor[name]; if (!p) return 0;
+  let best = 0, bd = Infinity;
+  world.robots.forEach((r, i) => { const d = Math.hypot(r.x - p[0], r.y - p[1]) + 200 * Math.abs(r.floor - f) + (r.done ? 0 : 1000); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+const T = {
+  'kk-KZ': { robot: n => `${n}-робот`, all: 'Барлық роботтар', go: (who, d) => `${who} → ${d}`, stop: who => `${who}: тоқтады`, home: who => `${who}: орнына қайтады`,
+    noRoom: n => `${n} аудиториясы картада жоқ`, notUnderstood: 'Түсінбедім. Қайталаңызшы.', heard: 'Естідім', say: 'Жақсы!' },
+  'en-US': { robot: n => `Robot ${n}`, all: 'All robots', go: (who, d) => `${who} → ${d}`, stop: who => `${who}: stopped`, home: who => `${who}: going home`,
+    noRoom: n => `Room ${n} is not on the map`, notUnderstood: 'Sorry, I did not understand. Please say it again.', heard: 'Heard', say: 'Okay!' }
+};
+function placeName(d){ return {lobby: 'main lobby', west: 'west entrance', east: 'east entrance', toilet: 'the toilet', toilet_w: 'toilet (left wing)', toilet_e: 'toilet (right wing)'}[d] || d; }
+function run(text){
+  const L = T['en-US'], c = parse(text);   // answers are in English, commands can be Kazakh or English
+  let msg = '', ok = true;
+  if (c.action === 'go' && !c.dest) { msg = L.notUnderstood; ok = false; }
+  else if (c.action === 'go' && c.dest === 'toilet' && !world.point('toilet_w')) { msg = 'There is no toilet on this map yet.'; ok = false; }
+  else if (c.action === 'go' && c.dest !== 'toilet' && !world.point(c.dest)) { msg = ALL_ROOMS.includes(c.dest) ? `Room ${c.dest} is on floor ${c.dest[0]}. This map shows floor 3.` : L.noRoom(c.dest); ok = false; }
+  else {
+    const ids = c.robots || [c.action === 'go' ? nearestIdle(c.dest === 'toilet' ? 'toilet_w' : c.dest) : -1].filter(i => i >= 0);
+    if (!ids.length) { msg = L.notUnderstood; ok = false; }
+    else {
+      const who = ids.length === 4 ? L.all : ids.map(i => L.robot(i+1)).join(', ');
+      if (c.action === 'stop') { ids.forEach(i => world.stop(i)); msg = L.stop(who); }
+      ids.forEach(i => world.robots[i].pending = true);   // these robots will leave, so their old places are free
+      if (c.action === 'home') { ids.forEach(i => world.send(i, 'home')); msg = L.home(who); }
+      else if (c.action === 'go' && c.dest === 'toilet') {   // each robot goes to the toilet that is closer for it
+        ids.forEach(i => { const r = world.robots[i], f = r.floor;
+          const d = n => world.data.floors[f].places[n] ? world.dist(f, r.x, r.y, n) : Infinity;
+          world.send(i, d('toilet_w') <= d('toilet_e') ? 'toilet_w' : 'toilet_e'); });
+        msg = L.go(who, placeName('toilet'));
+      }
+      else if (c.action === 'go') { ids.forEach(i => world.send(i, c.dest)); msg = L.go(who, placeName(c.dest)); }
+      ids.forEach(i => world.robots[i].pending = false);
+    }
+  }
+  $('heard').innerHTML = `<span class="h">${L.heard}: “${text.replace(/</g,'&lt;')}”</span><br><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' : ''}${msg}</span>`;
+  speak(ok ? L.say : L.notUnderstood);
+  return ok;
+}
+function speak(s){
+  if (!('speechSynthesis' in window)) return;
+  const v = speechSynthesis.getVoices().find(v => v.lang.replace('_','-').startsWith('en'));
+  if (!v) return;                                   // no voice for this language on this computer
+  const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; speechSynthesis.speak(u);
+}
+
+// ---------------- voice (Chrome Web Speech API)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+$('mic').onclick = () => {
+  if (!SR) { $('heard').innerHTML = '<span class="bad">This browser has no speech recognition. Please use Google Chrome, or type the command.</span>'; return; }
+  if (listening) { rec.stop(); return; }
+  rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+  rec.onstart = () => { listening = true; $('mic').classList.add('on'); $('micTxt').textContent = 'Listening...'; };
+  rec.onend = () => { listening = false; $('mic').classList.remove('on'); $('micTxt').textContent = 'Press and speak'; };
+  rec.onerror = e => {
+    const why = {
+      'not-allowed': 'The microphone is blocked. Open the website link in Google Chrome (not inside another app) and press Allow for the microphone.',
+      'service-not-allowed': 'The microphone is blocked here. Open the website link in Google Chrome and allow the microphone.',
+      'no-speech': 'I heard nothing. Press the button, wait one second, then speak a bit louder and closer to the microphone.',
+      'audio-capture': 'No microphone found. Check that a microphone is connected.',
+      'network': 'Voice needs the internet. Check the Wi-Fi and try again.',
+      'language-not-supported': 'This browser does not know this voice language. Try English, or type the command.'
+    }[e.error] || ('Voice error: ' + e.error + '. Try again, or type the command.');
+    $('heard').innerHTML = `<span class="bad">${why}</span>`;
+  };
+  rec.onresult = e => {
+    const res = e.results[e.results.length - 1];
+    if (!res.isFinal) { $('heard').innerHTML = `<span class="h">${res[0].transcript}...</span>`; return; }
+    // try the best guess first, then the other guesses
+    for (let k = 0; k < res.length; k++) { const p = parse(res[k].transcript); if ((p.action !== 'go' || p.dest) && (p.action === 'go' ? world.point(p.dest) : true)) { run(res[k].transcript); return; } }
+    const ok = run(res[0].transcript);
+    if (!ok) $('heard').innerHTML += `<br><span class="h">Tip: speak slowly, for example “Robot one, go to three eight eight”. Or type it below.</span>`;
+  };
+  rec.start();
+};
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#lang button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); lang = b.dataset.l; showExamples(); robotList();
+});
+const EXAMPLES = {
+  'kk-KZ': ['Бірінші робот, үш жүз сексен сегізге бар', 'Екінші робот, 321-ге бар', 'Үшінші робот, дәретханаға бар', 'Төртінші робот, үш жүз отыз алтыға бар', 'Барлық роботтар, лоббиге барыңдар', 'Екінші робот, тоқта', 'Барлық роботтар, орындарыңа қайтыңдар'],
+  'en-US': ['Robot one, go to 388', 'Robot two, go to three two one', 'Robot three, go to the toilet', 'Robot four, go to three thirty six', 'All robots, go to the lobby', 'Robot two, stop', 'All robots, go home']
+};
+function showExamples(){
+  $('ex').innerHTML = ''; $('txt').placeholder = EXAMPLES[lang][1];
+  EXAMPLES[lang].forEach(s => { const b = document.createElement('button'); b.textContent = s; b.onclick = () => run(s); $('ex').appendChild(b); });
+}
+showExamples();
+$('send').onclick = () => { if ($('txt').value.trim()) { run($('txt').value); $('txt').value = ''; } };
+$('txt').onkeydown = e => { if (e.key === 'Enter') $('send').onclick(); };
+
+// ---------------- students and speed
+function setStudents(n){ n = +n; $('stud').value = n; $('nStud').textContent = n; world.setStudents(n); }
+$('stud').oninput = e => setStudents(e.target.value);
+$('brk').onclick = () => setStudents(35);
+$('les').onclick = () => setStudents(4);
+let stepsPerSec = 20;
+$('spd').oninput = e => { stepsPerSec = +e.target.value; $('spdTxt').textContent = stepsPerSec; };
+
+// ---------------- drawing
+const crop = () => DATA.floors[view].crop;
+const S = () => cv.width / (crop()[2] - crop()[0]);
+const PXv = () => Ms[view].PX;
+const X = x => (x / PXv() - crop()[0]) * S(), Y = y => (y / PXv() - crop()[1]) * S();
+function draw(){
+  const s = S(), [cx0, cy0, cx1, cy1] = crop(), D = DATA.floors[view];
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (cleanMap.complete) ctx.drawImage(cleanMap, 0, 0, (cx1 - cx0) * s, (cy1 - cy0) * s);
+  // lifts
+  for (const [k, p] of Object.entries(D.lifts)) {
+    const x = (p[0] - cx0) * s, y = (p[1] - cy0) * s;
+    ctx.fillStyle = '#14133A'; ctx.beginPath(); ctx.roundRect(x - 9 * s, y - 9 * s, 18 * s, 18 * s, 4 * s); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${9 * s}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('L', x, y + 0.5 * s);
+  }
+  world.robots.forEach((r, i) => {
+    if (r.floor !== view || r.ride > 0) return;
+    if (r.path.length > 1) {
+      ctx.strokeStyle = COLORS[i]; ctx.globalAlpha = 0.55; ctx.lineWidth = 2.5 * s; ctx.beginPath();
+      r.path.forEach((p, k) => k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (r.goal && !r.done) {
+      const gx = X(r.goal[0]), gy = Y(r.goal[1]);
+      ctx.strokeStyle = COLORS[i]; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(gx, gy, 9 * s, 0, 7); ctx.stroke();
+      ctx.fillStyle = COLORS[i]; ctx.beginPath(); ctx.arc(gx, gy, 3 * s, 0, 7); ctx.fill();
+      if (r.wp) { ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(X(r.wp[0]), Y(r.wp[1]), 2.5 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+  });
+  for (const st of world.students) {
+    if (st.floor !== view) continue;
+    ctx.fillStyle = '#7E8AA8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * s;
+    ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), 4.2 * s, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  world.robots.forEach((r, i) => {
+    if (r.floor !== view || r.ride > 0) return;
+    const x = X(r.x), y = Y(r.y), rr = 8 * s;
+    ctx.fillStyle = COLORS[i]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2 * s;
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${11 * s}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, x, y + 0.5 * s);
+    if (world.hits[i]) { ctx.strokeStyle = '#E02525'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.arc(x, y, rr + 4 * s, 0, 7); ctx.stroke(); }
+  });
+}
+function robotList(){
+  const kk = false;   // the website text is always English
+  $('robots').innerHTML = world.robots.map((r, i) => {
+    let st;
+    const fl = '';
+    if (r.ride > 0) st = kk ? `лифтте, ${r.rideTo}-қабатқа` : `in the lift, to floor ${r.rideTo}`;
+    else if (r.stopped) st = (kk ? 'тоқтады' : 'stopped') + fl;
+    else if (r.done && r.gname === 'home') st = kk ? 'лоббиде күтіп тұр' : 'waiting in the lobby';
+    else if (r.done) st = (kk ? 'жетті: ' : 'arrived at ') + placeName(r.gname);
+    else {
+      const left = r.Fg ? r.Fg[Ms[r.floor].idx[Math.round(r.y / Ms[r.floor].PX) * Ms[r.floor].W + Math.round(r.x / Ms[r.floor].PX)]] : 0;
+      const to = r.goalName && r.goalName.startsWith('lift') ? (kk ? 'лифтке' : 'the lift') : (r.gname === 'home' ? (kk ? 'орнына' : 'home') : placeName(r.gname));
+      st = (kk ? 'бара жатыр: ' : 'going to ') + to + (isFinite(left) ? ` (${left.toFixed(0)} m)` : '') + fl;
+    }
+    return `<div data-f="${r.floor}" style="cursor:pointer"><i style="background:${COLORS[i]}"></i><b>${kk ? (i + 1) + '-робот' : 'Robot ' + (i + 1)}</b>&nbsp;${st}</div>`;
+  }).join('');
+  $('robots').querySelectorAll('div').forEach(d => d.onclick = () => { view = +d.dataset.f; fit(); floorButtons(); });
+  $('sTime').textContent = (world.t * 0.25).toFixed(0) + ' s';
+  $('sDone').textContent = deliveries;
+  $('sBump').textContent = world.coll.robot + world.coll.student;
+  $('sHelp').textContent = world.rescues;
+  floorButtons();
+}
+// ---------------- main loop
+let acc = 0, last = performance.now(), listTick = 0;
+function frame(now){
+  acc += Math.min(now - last, 200) / 1000 * stepsPerSec; last = now;
+  while (acc >= 1) { const arrived = world.step(policy); arrived.forEach(i => { if (world.robots[i].gname !== 'home') deliveries++; }); acc -= 1; }
+  draw();
+  if (++listTick % 8 === 0) robotList();
+  requestAnimationFrame(frame);
+}
+function fit(){ const w = cv.parentElement.clientWidth, c = crop(); cv.width = Math.round(w * devicePixelRatio); cv.height = Math.round(cv.width * (c[3] - c[1]) / (c[2] - c[0])); }
+window.addEventListener('resize', fit); fit();
+robotList(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

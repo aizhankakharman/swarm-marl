@@ -8,21 +8,29 @@ const KBTU = (() => {
   
   // ---------- map: free cells and safe cells (robot centre at least R from a wall)
   function buildMap(data) {
+    // data.rle: run lengths of free space (0-run, 1-run, ...) read from the floor plan
     const PX = data.px, W = data.size, H = data.size, free = new Uint8Array(W * H), safe = new Uint8Array(W * H);
-    for (const [x0, y0, x1, y1] of data.rects)
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) free[y * W + x] = 1;
-    const rp = Math.ceil(R / PX), disk = [];
-    for (let dy = -rp; dy <= rp; dy++) for (let dx = -rp; dx <= rp; dx++) if (dx * dx + dy * dy <= rp * rp) disk.push(dy * W + dx);
-    const cells = [];
+    const bin = typeof atob === 'function' ? Uint8Array.from(atob(data.rle), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(data.rle, 'base64'));
+    const runs = new Uint32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
+    let p = 0; for (let k = 0; k < runs.length; k++) { if (k & 1) free.fill(1, p, p + runs[k]); p += runs[k]; }
+    const rp = 2, disk = [];                      // robot centre stays 2 px (0.24 m) away from walls
+    for (let dy = -rp; dy <= rp; dy++) for (let dx = -rp; dx <= rp; dx++) if (dx * dx + dy * dy <= rp * rp + 1) disk.push(dy * W + dx);
     for (let y = rp; y < H - rp; y++) for (let x = rp; x < W - rp; x++) {
       const i = y * W + x; if (!free[i]) continue;
       let ok = true; for (const d of disk) if (!free[i + d]) { ok = false; break; }
-      if (ok) { safe[i] = 1; cells.push(i); }
+      if (ok) safe[i] = 1;
     }
+    // routes use only places with a bit more room, so a robot never plans through a gap it cannot really pass
+    const cells = [];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (safe[i] && safe[i + 1] && safe[i - 1] && safe[i + W] && safe[i - W]) cells.push(i); }
     const idx = new Int32Array(W * H).fill(-1); cells.forEach((c, k) => idx[c] = k);
-    return { PX, W, free, safe, idx, cells, fields: new Map() };
+    // a little looser mask for moving, so robots do not get caught on one pixel in a narrow door
+    const move = new Uint8Array(W * H), d1 = [0, 1, -1, W, -W];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (free[i] && d1.every(d => free[i + d])) move[i] = 1; }
+    return { PX, W, free, safe, move, idx, cells, fields: new Map() };
   }
   const cellOf = (M, x, y) => Math.round(y / M.PX) * M.W + Math.round(x / M.PX);   // x, y in metres
+  const canMove = (M, x, y) => { const px = Math.round(x / M.PX), py = Math.round(y / M.PX); return px >= 0 && py >= 0 && px < M.W && py < M.W && M.move[py * M.W + px] === 1; };
   const isSafe = (M, x, y) => { const px = Math.round(x / M.PX), py = Math.round(y / M.PX); return px >= 0 && py >= 0 && px < M.W && py < M.W && M.safe[py * M.W + px] === 1; };
 
   // walking distance (m) from every safe cell to a goal: Dijkstra on the grid
@@ -56,7 +64,14 @@ const KBTU = (() => {
     }
     const out = Float32Array.from(d); M.fields.set(key, out); return out;
   }
-  const fval = (M, F, x, y) => { const k = M.idx[cellOf(M, x, y)]; return k < 0 ? Infinity : F[k]; };
+  const fval = (M, F, x, y) => {   // walking distance at a point (looks at close cells if the point itself is next to a wall)
+    const c = cellOf(M, x, y); let k = M.idx[c]; if (k >= 0) return F[k];
+    let best = Infinity;
+    for (let r = 1; r <= 4 && best === Infinity; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const j = M.idx[c + dy * M.W + dx]; if (j >= 0 && F[j] + Math.hypot(dx, dy) * M.PX < best) best = F[j] + Math.hypot(dx, dy) * M.PX;
+    }
+    return best;
+  };
 
   // straight line of safe cells between two points
   function clearLine(M, ax, ay, bx, by) {
@@ -75,8 +90,8 @@ const KBTU = (() => {
       this.floors = Object.keys(data.floors).map(Number);
       this.roomFloor = {};
       for (const f of this.floors) for (const n of Object.keys(data.floors[f].rooms).concat(Object.keys(data.floors[f].places))) this.roomFloor[n] = f;
-      const h = data.floors[1].home, P1 = Ms[1].PX;
-      this.robots = h.map((p, i) => ({ id: i, floor: 1, x: p[0] * P1, y: p[1] * P1, lm: [0, 0], goal: null, gname: 'home', done: true, hist: [], rescue: 0, path: [], legs: [], ride: 0 }));
+      this.homeFloor = +Object.keys(data.floors).find(f => data.floors[f].home); const h = data.floors[this.homeFloor].home, P1 = Ms[this.homeFloor].PX;
+      this.robots = h.map((p, i) => ({ id: i, floor: this.homeFloor, x: p[0] * P1, y: p[1] * P1, lm: [0, 0], goal: null, gname: 'home', done: true, hist: [], rescue: 0, path: [], legs: [], ride: 0 }));
       this.students = []; this.sid = 0; this.t = 0; this.touchF = {}; this.coll = { robot: 0, student: 0, wall: 0 }; this.rescues = 0; this.hits = [];
     }
     pt(f, name) {   // a named point on floor f, in metres
@@ -84,27 +99,45 @@ const KBTU = (() => {
       const p = d.rooms[name] || d.places[name] || (name.startsWith('lift') ? d.lifts[name.slice(4)] : null) || (name.startsWith('home') ? d.home[+name.slice(4)] : null);
       return p ? [p[0] * P, p[1] * P] : null;
     }
-    point(name) { const f = name === 'home' ? 1 : this.roomFloor[name]; return f ? this.pt(f, name) : null; }
+    point(name) { const f = name === 'home' ? this.homeFloor : this.roomFloor[name]; return f ? this.pt(f, name) : null; }
     F(f, name) { const p = this.pt(f, name); return field(this.M[f], name, p[0], p[1]); }
     dist(f, x, y, name) { return fval(this.M[f], this.F(f, name), x, y); }
 
-    // plan the legs of a trip: maybe ride a lift, then drive to the room
+    // plan the trip: drive, maybe ride one or more lifts, drive to the room (shortest total way)
     send(i, name) {
-      const r = this.robots[i], tf = name === 'home' ? 1 : this.roomFloor[name]; if (!tf) return false;
-      const target = name === 'home' ? 'home' + i : name;
-      let legs;
-      if (r.floor === tf) legs = [{ floor: tf, name: target }];
-      else {
-        let best = null, bd = Infinity;
-        const here = this.data.floors[r.floor].lifts, there = this.data.floors[tf].lifts;
-        for (const L of Object.keys(here)) {
-          if (!there[L]) continue;
-          const d = this.dist(r.floor, r.x, r.y, 'lift' + L) + this.distFrom(tf, 'lift' + L, target) + 4 * Math.abs(tf - r.floor);
-          if (d < bd) { bd = d; best = L; }
+      const r = this.robots[i], tf = name === 'home' ? this.homeFloor : this.roomFloor[name]; if (!tf) return false;
+      const target = name === 'home' ? 'home' + i : name, RIDE = 8, PER_FLOOR = 3;
+      const nodes = [], key = (f, L) => f + ':' + L;
+      for (const f of this.floors) for (const L of Object.keys(this.data.floors[f].lifts)) nodes.push([f, L]);
+      const dist = new Map(), prev = new Map(), done = new Set();
+      const goalCost = (f, L) => f === tf ? this.distFrom(f, 'lift' + L, target) : Infinity;
+      for (const [f, L] of nodes) if (f === r.floor) { const d = this.dist(f, r.x, r.y, 'lift' + L); if (isFinite(d)) { dist.set(key(f, L), d); prev.set(key(f, L), null); } }
+      let best = r.floor === tf ? this.dist(tf, r.x, r.y, target) : Infinity, bestEnd = null;
+      for (;;) {
+        let u = null, du = Infinity;
+        for (const [k, d] of dist) if (!done.has(k) && d < du) { du = d; u = k; }
+        if (!u || du >= best) break;
+        done.add(u); const [fs, L] = u.split(':'), f = +fs;
+        const g = goalCost(f, L); if (du + g < best) { best = du + g; bestEnd = u; }
+        for (const [f2, L2] of nodes) {
+          const k2 = key(f2, L2); if (done.has(k2)) continue;
+          let c = Infinity;
+          if (L2 === L && f2 !== f) c = RIDE + PER_FLOOR * Math.abs(f2 - f);              // ride this lift
+          else if (f2 === f && L2 !== L) c = this.distFrom(f, 'lift' + L, 'lift' + L2);     // walk to another lift
+          if (isFinite(c) && du + c < (dist.get(k2) ?? Infinity)) { dist.set(k2, du + c); prev.set(k2, u); }
         }
-        if (!best) return false;
-        legs = [{ floor: r.floor, name: 'lift' + best }, { lift: best, from: r.floor, to: tf }, { floor: tf, name: target }];
       }
+      if (!isFinite(best)) return false;
+      const legs = [];
+      if (bestEnd) {
+        const stops = []; for (let k = bestEnd; k; k = prev.get(k)) stops.unshift(k.split(':'));
+        for (let j = 0; j < stops.length; j++) {
+          const [fs, L] = stops[j], f = +fs;
+          if (j === 0 || +stops[j - 1][0] === f) legs.push({ floor: f, name: 'lift' + L });
+          else legs.push({ lift: L, from: +stops[j - 1][0], to: f });
+        }
+      }
+      legs.push({ floor: tf, name: target });
       r.legs = legs; r.gname = name; r.stopped = false; r.ride = 0; this.nextLeg(r); return true;
     }
     distFrom(f, a, b) { const p = this.pt(f, a); return fval(this.M[f], this.F(f, b), p[0], p[1]); }
@@ -113,7 +146,24 @@ const KBTU = (() => {
       if (!leg) { r.done = true; r.goal = null; return; }
       if (leg.lift) { r.ride = 25 + 8 * Math.abs(leg.to - leg.from); r.rideTo = leg.to; r.rideLift = leg.lift; r.done = false; r.goal = null; r.path = []; return; }
       r.goal = this.pt(leg.floor, leg.name); r.goalName = leg.name; r.Fg = this.F(leg.floor, leg.name);
+      if (!leg.name.startsWith('lift')) r.goal = this.freeSpot(r, leg.floor, r.goal, r.Fg);
       r.done = false; r.hist = []; r.rescue = 0;
+    }
+    // several robots going to the same place: each one gets its own spot close to it
+    freeSpot(r, f, g, F) {
+      const others = this.robots.filter(o => o !== r && o.floor === f && o.goal && !o.stopped).map(o => o.goal)
+        .concat(this.robots.filter(o => o !== r && o.floor === f && o.done && o.ride === 0 && !o.pending).map(o => [o.x, o.y]));
+      const freeOf = p => others.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.8);
+      if (freeOf(g)) return g;
+      const M = this.M[f], g0 = fval(M, F, g[0], g[1]);
+      let best = g, bd = Infinity;
+      for (let rad = 0.6; rad <= 3; rad += 0.3) for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8, p = [g[0] + Math.cos(a) * rad, g[1] + Math.sin(a) * rad];
+        if (!isSafe(M, p[0], p[1]) || !freeOf(p)) continue;
+        const v = fval(M, F, p[0], p[1]); if (!isFinite(v) || v > g0 + rad + 1) continue;   // must be close by walking too
+        if (rad + v * 0.01 < bd) { bd = rad + v * 0.01; best = p; }
+      }
+      return best;
     }
     stop(i) { const r = this.robots[i]; if (r.ride > 0) return; r.legs = []; r.done = true; r.stopped = true; r.goal = null; }
 
@@ -123,7 +173,8 @@ const KBTU = (() => {
         const c = M.cells[Math.floor(this.rng() * M.cells.length)], x = (c % M.W) * M.PX, y = Math.floor(c / M.W) * M.PX;
         if (this.on(f).some(a => Math.hypot(a.x - x, a.y - y) < 1.2)) continue;
         const s = { student: true, sid: this.sid++, floor: f, x, y, lm: [0, 0], done: false, wait: 0 };
-        this.newTarget(s); this.students.push(s); break;
+        if (!this.newTarget(s)) continue;
+        this.students.push(s); break;
       }
     }
     setStudents(perFloor) {
@@ -141,9 +192,14 @@ const KBTU = (() => {
       }
       return this.hot[f];
     }
-    newTarget(s) {
-      const names = this.names(s.floor), nm = names[Math.floor(this.rng() * names.length)];
-      const p = this.pt(s.floor, nm); s.tx = p[0]; s.ty = p[1]; s.F = this.F(s.floor, nm);
+    newTarget(s) {   // pick a busy place this student can walk to (same part of the floor)
+      const names = this.names(s.floor);
+      for (let t = 0; t < 12; t++) {
+        const nm = names[Math.floor(this.rng() * names.length)], F = this.F(s.floor, nm);
+        if (!isFinite(fval(this.M[s.floor], F, s.x, s.y))) continue;
+        const p = this.pt(s.floor, nm); s.tx = p[0]; s.ty = p[1]; s.F = F; return true;
+      }
+      return false;
     }
     on(f) { return this.robots.filter(r => r.floor === f && r.ride === 0).concat(this.students.filter(s => s.floor === f)); }
 
@@ -210,14 +266,24 @@ const KBTU = (() => {
         let a = policy(this.observe(M, r, wp, all));
         const g = fval(M, r.Fg, r.x, r.y); r.hist.push(g);
         if (r.hist.length > 20 && r.rescue === 0) {
-          const near = all.some(b => b !== r && Math.hypot(b.x - r.x, b.y - r.y) < 1.0);
-          if (r.hist[r.hist.length - 21] - g < 0.3 && !near) { r.rescue = 6; this.rescues++; r.hist = []; }
+          const nb = all.find(b => b !== r && Math.hypot(b.x - r.x, b.y - r.y) < 1.0);
+          if (r.hist[r.hist.length - 21] - g < 0.3 && !nb) { r.rescue = 6; this.rescues++; r.hist = []; }
+          // two robots blocking each other in a door for a long time: the one with the bigger number steps back
+          else if (nb && r.hist.length > 45 && r.hist[r.hist.length - 46] - g < 0.3 && !nb.student && nb.id < r.id) { r.yieldTo = nb; r.rescue = 10; this.rescues++; r.hist = []; }
         }
-        if (r.rescue > 0) {
+        if (r.rescue > 0 && r.yieldTo) {
+          const o = r.yieldTo; let bs = -1; a = 0;
+          for (let k = 1; k < 9; k++) {
+            const qx = r.x + DIRS[k][0] * SPEED, qy = r.y + DIRS[k][1] * SPEED;
+            if (!canMove(M, qx, qy) || all.some(b => b !== r && Math.hypot(b.x - qx, b.y - qy) < 2 * R + 0.05)) continue;
+            const dd = Math.hypot(o.x - qx, o.y - qy); if (dd > bs) { bs = dd; a = k; }
+          }
+          if (--r.rescue === 0) r.yieldTo = null;
+        } else if (r.rescue > 0) {
           const vx = wp[0] - r.x, vy = wp[1] - r.y, vn = Math.hypot(vx, vy) || 1; let bs = -9; a = 0;
           for (let k = 1; k < 9; k++) {
             const qx = r.x + DIRS[k][0] * SPEED, qy = r.y + DIRS[k][1] * SPEED;
-            if (!isSafe(M, qx, qy) || all.some(b => b !== r && Math.hypot(b.x - qx, b.y - qy) < 2 * R + 0.3)) continue;
+            if (!canMove(M, qx, qy) || all.some(b => b !== r && Math.hypot(b.x - qx, b.y - qy) < 2 * R + 0.3)) continue;
             const sc = (DIRS[k][0] * vx + DIRS[k][1] * vy) / vn; if (sc > bs) { bs = sc; a = k; }
           }
           r.rescue--;
@@ -248,7 +314,7 @@ const KBTU = (() => {
       });
       const old = all.map(a => [a.x, a.y]);
       let nw = all.map((a, i) => { const sp = a.student ? 0.16 : (a.done ? 0 : SPEED), d = DIRS[acts[i]]; return [a.x + d[0] * sp, a.y + d[1] * sp]; });
-      nw = nw.map((p, i) => { if (isSafe(M, p[0], p[1])) return p; if (!all[i].student) this.coll.wall++; return old[i]; });
+      nw = nw.map((p, i) => { if (canMove(M, p[0], p[1])) return p; if (!all[i].student) this.coll.wall++; return old[i]; });
       const prevT = this.touchF[f] || new Set(); const touching = new Set(), key = a => a.student ? 's' + a.sid : 'r' + a.id;
       for (let pass = 0; pass < 2; pass++) {
         const h = new Array(all.length).fill(false); let any = false;

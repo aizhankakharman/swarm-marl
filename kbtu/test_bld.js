@@ -1,5 +1,5 @@
 const K=require('./kbtu_core.js'), SIM=require('/home/claude/web/sim.js'), fs=require('fs');
-const data=JSON.parse(fs.readFileSync('floors.json')); const actor=SIM.makeActor(fs.readFileSync('/tmp/weights_b64.txt','utf8').trim());
+const data=JSON.parse(fs.readFileSync('floors2.json')); const actor=SIM.makeActor(fs.readFileSync('/tmp/weights_b64.txt','utf8').trim());
 const Ms={}; for(const f in data.floors) Ms[f]=K.buildMap(data.floors[f]);
 const nStud=+process.argv[2]||0, E=+process.argv[3]||10; let ok=0,tot=0,steps=[],t0=Date.now(),coll=0,fails=[];
 for(let e=0;e<E;e++){
