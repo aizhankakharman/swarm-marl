@@ -65,7 +65,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     </div>
     <div class="sec">
       <div class="lab">Voice language</div>
-      <div class="seg" id="lang"><button data-l="en-US" class="sel">English</button><button data-l="kk-KZ">Kazakh</button></div>
+      <div class="seg" id="lang"><button data-l="en-US" class="sel">English</button><button data-l="kk-KZ">Kazakh</button><button data-l="ru-RU">Russian</button></div>
+    </div>
+    <div class="sec">
+      <div class="lab">Speech recognition</div>
+      <div class="seg" id="engine"><button data-e="google" class="sel">Google (Chrome)</button><button data-e="gigaam">Local model (this computer)</button></div>
+      <div class="note" id="engNote" style="margin-top:6px"></div>
     </div>
     <div class="sec">
       <div class="lab">What the robots heard</div>
@@ -98,7 +103,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <div><b id="sBump">0</b><span>bumps</span></div>
       <div><b id="sHelp">0</b><span>route help</span></div>
     </div>
-    <p class="note">Voice works in Google Chrome, it needs internet and a microphone. If the voice is not clear, type the command.</p>
+    <p class="note">Google voice works in Google Chrome and needs the internet. The local model works on your own computer, start gigaam_server.py first (GigaAM for Kazakh and Russian, Whisper for English). If the voice is not clear, type the command.</p>
   </div>
 </div>
 
@@ -611,6 +616,25 @@ const KBTU = (() => {
           }
           r.rescue--;
         }
+        // safety layer: never step into a place where a person (or robot) will be next step; then pick the best safe move or wait
+        const next = (b) => [b.x + (b.lm ? b.lm[0] : 0), b.y + (b.lm ? b.lm[1] : 0)];
+        const risky = k => {
+          const qx = r.x + DIRS[k][0] * SPEED, qy = r.y + DIRS[k][1] * SPEED;
+          return all.some(b => {
+            if (b === r) return false;
+            const gap = b.student ? 2 * R + 0.25 : 2 * R + 0.02, [nx, ny] = next(b);
+            const now = Math.hypot(b.x - qx, b.y - qy), then = Math.hypot(nx - qx, ny - qy);
+            return Math.min(now, then) < gap && Math.min(now, then) < Math.hypot(b.x - r.x, b.y - r.y);   // only moves that get closer
+          });
+        };
+        if (a !== 0 && risky(a)) {
+          const vx = wp[0] - r.x, vy = wp[1] - r.y, vn = Math.hypot(vx, vy) || 1; let bs = 0.2, ba = 0;
+          for (let k = 1; k < 9; k++) {
+            if (risky(k) || !canMove(M, r.x + DIRS[k][0] * SPEED, r.y + DIRS[k][1] * SPEED)) continue;
+            const sc = (DIRS[k][0] * vx + DIRS[k][1] * vy) / vn; if (sc > bs) { bs = sc; ba = k; }
+          }
+          a = ba; this.safeStops = (this.safeStops || 0) + 1;
+        }
         acts[i] = a;
       });
       all.forEach((s, j) => {
@@ -618,13 +642,15 @@ const KBTU = (() => {
         if (s.wait > 0) { s.wait--; return; }
         if (Math.hypot(s.tx - s.x, s.ty - s.y) < 0.6) { s.wait = 10 + Math.floor(this.rng() * 30); this.newTarget(s); return; }
         let best = 0, bv = fval(M, s.F, s.x, s.y);
-        const rb = robots.find(r => !r.done && Math.hypot(r.x - s.x, r.y - s.y) < 2 * R + 0.25);
+        const rb = robots.find(r => !r.done && Math.hypot(r.x - s.x, r.y - s.y) < 2 * R + 0.7);   // people make way for a moving robot
         if (rb) {
-          let far = Math.hypot(rb.x - s.x, rb.y - s.y);
+          let far = Math.hypot(rb.x - s.x, rb.y - s.y) + 0.5 * Math.abs((s.x - rb.x) * rb.lm[1] - (s.y - rb.y) * rb.lm[0]) / (Math.hypot(rb.lm[0], rb.lm[1]) || 1);
           for (let k = 1; k < 9; k++) {
             const qx = s.x + DIRS[k][0] * 0.16, qy = s.y + DIRS[k][1] * 0.16;
             if (!isSafe(M, qx, qy) || robots.some(b => Math.hypot(b.x - qx, b.y - qy) < 2 * R + 0.02)) continue;
-            const dd = Math.hypot(rb.x - qx, rb.y - qy); if (dd > far) { far = dd; best = k; }
+            // step aside: away from the robot and out of its way (sideways counts more than backwards)
+            const ux = rb.lm[0], uy = rb.lm[1], un = Math.hypot(ux, uy) || 1, side = Math.abs((qx - rb.x) * uy - (qy - rb.y) * ux) / un;
+            const dd = Math.hypot(rb.x - qx, rb.y - qy) + 0.5 * side; if (dd > far) { far = dd; best = k; }
           }
           acts[j] = best; return;
         }
@@ -699,7 +725,7 @@ function floorButtons(){ return;
 // speech recognition often drops Kazakh letters (ү -> у, і -> и ...), so we compare words in a simple form
 const plain = t => t.toLowerCase().replace(/ё/g, 'е').replace(/[үұ]/g, 'у').replace(/і/g, 'и').replace(/(?<=[а-я])i|i(?=[а-я])/g, 'и').replace(/ө/g, 'о').replace(/қ/g, 'к')
   .replace(/ғ/g, 'г').replace(/ң/g, 'н').replace(/ә/g, 'а').replace(/һ/g, 'х').replace(/ы/g, 'и');
-const NUMS = [   // word stem, value (Kazakh and Russian, in the simple form)
+const NUMS0 = [   // word stem, value (Kazakh and Russian, in the simple form)
   ['жиырма',20],['отыз',30],['кырык',40],['елу',50],['алпыс',60],['жетпис',70],['сексен',80],['токсан',90],['жуз',100],
   ['бир',1],['еки',2],['уш',3],['торт',4],['бес',5],['алти',6],['жети',7],['сегиз',8],['тогиз',9],['он',10],
   ['двадцат',20],['тридцат',30],['сорок',40],['пятьдесят',50],['шестьдесят',60],['семьдесят',70],['восемьдесят',80],['девяност',90],
@@ -707,15 +733,15 @@ const NUMS = [   // word stem, value (Kazakh and Russian, in the simple form)
   ['один',1],['одна',1],['два',2],['три',3],['четыр',4],['пят',5],['шест',6],['сем',7],['восем',8],['девят',9],['десят',10],
   ['одиннадцат',11],['двенадцат',12],['тринадцат',13],['четырнадцат',14],['пятнадцат',15],['шестнадцат',16],['семнадцат',17],['восемнадцат',18],['девятнадцат',19],
 ];
-const ORD = [['бириншы',1],['биринши',1],['екинши',2],['ушинши',3],['тортинши',4],['перв',1],['втор',2],['трет',3],['четверт',4]];
+const ORD0 = [['бириншы',1],['биринши',1],['екинши',2],['ушинши',3],['тортинши',4],['перв',1],['втор',2],['трет',3],['четверт',4]];
+const NUMS = NUMS0.map(([w, v]) => [plain(w), v]).sort((a, b) => b[0].length - a[0].length), ORD = ORD0.map(([w, v]) => [plain(w), v]);   // same simple form as the text
 const EN_NUM = {zero:0,oh:0,one:1,won:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,
   fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
 const EN_ORD = {first:1,second:2,third:3,fourth:4,forth:4};
-const ROBOT_WORD = /^(робот|robot|robert|roberto|robo|rob|робот)/;
+const ROBOT_WORD = /^(робот|robot|robert|roberto|robo|rob|робот|rabbit|robin|roebuck|ro?bott?)/;
 const NEAR_ROBOT = {to:2, too:2, tree:3, free:3, for:4, fore:4, won:1};   // what recognizers hear after "robot"
 const PLACE_WORDS = [[/лобби|фойе|кирберис|кириберис|холл|вестибюл|lobby|entrance|foyer|hall/,'lobby'],
-                     [/туалет|туалет|дарет|ажет|toilet|restroom|bathroom|wc|washroom|loo/,'toilet'],
-                     [/батис|west|запад/,'west'], [/шигис|east|восток/,'east']];
+                     [/туалет|туалет|дарет|ажет|toilet|restroom|bathroom|wc|washroom|loo/,'toilet']];
 
 function numOf(tok){
   if (/^\d+/.test(tok)) return +tok.match(/^\d+/)[0];
@@ -731,7 +757,7 @@ function readNumber(toks){
   for (let i = 0; i + 1 < vals.length; i++) {                   // "three eighty eight", "three twenty one", "three ten"
     const a = vals[i], b = vals[i + 1];
     if (a !== null && a >= 1 && a < 10 && b !== null && b >= 10 && b < 100 && vals[i - 1] == null) {
-      const c = vals[i + 2]; return a * 100 + b + (b % 10 === 0 && b >= 20 && c !== null && c < 10 ? c : 0);
+      const c = vals[i + 2]; return a * 100 + b + (b % 10 === 0 && c !== null && c < 10 ? c : 0);
     }
   }
   let best = null, total = 0, cur = 0, inNum = false;            // "three hundred eighty eight", "уш жуз сексен сегиз"
@@ -745,7 +771,23 @@ function readNumber(toks){
   }
   flush(); return best;
 }
-function parse(text){
+// speech models often drop "жүз"/"hundred" ("үш тоғыз" instead of "үш жүз тоғыз") or the first digit.
+// we make a few guesses and later keep the first one that is a real room
+function numberGuesses(toks){
+  const out = [], add = n => { if (n !== null && !out.includes(n)) out.push(n); };
+  add(readNumber(toks));
+  const vals = toks.map(numOf); let runs = [], cur = [];
+  for (const v of vals) { if (v === null) { if (cur.length) runs.push(cur); cur = []; } else cur.push(v); }
+  if (cur.length) runs.push(cur);
+  for (const r of runs) {
+    if (r.includes(100)) continue;
+    if (r.length >= 2 && r[0] >= 1 && r[0] < 10) add(r[0] * 100 + r.slice(1).reduce((a, b) => a + b, 0));   // уш тогиз -> 309, уш он тогиз -> 319
+    if (r.every(v => v < 10)) add(+r.join(''));                                                       // 3 2 1 -> 321
+    const n = r.reduce((a, b) => a + b, 0); if (n < 100) add(300 + n);                                // он тогиз -> 319 (this map is floor 3)
+  }
+  return out;
+}
+function parse(text, isRoom){
   const t = plain(text).replace(/[.,!?;:«»“”"']/g, ' ').replace(/-/g, ' ').replace(/\bno\.?\s*/g, '');
   let toks = t.split(/\s+/).filter(Boolean).filter(w => !['and', 'number', 'room', 'the', 'и', 'номер', 'аудитория', 'аудиторияга', 'кабинет'].includes(w));
   let robots = null, action = 'go', dest = null;
@@ -764,12 +806,24 @@ function parse(text){
       if (robots) break;
     }
   }
+  if (!robots) for (let i = 0; i + 1 < toks.length; i++)      // "Robert 4321" = robot 4, room 321 (two numbers stuck together)
+    if (ROBOT_WORD.test(toks[i]) && /^[1-4]\d{3}$/.test(toks[i + 1])) { robots = [+toks[i + 1][0] - 1]; toks[i + 1] = toks[i + 1].slice(1); break; }
   if (!robots && /роботтар|роботы|robots/.test(t)) robots = [0, 1, 2, 3];
   if (/токта|stop|halt|wait|стоп|стой|остановись/.test(t)) action = 'stop';
   else if (/кайт|орнин|орна|уйге|home|base|go back|come back|домой|назад|вернись|вернитесь/.test(t)) action = 'home';
   if (action === 'go') {
     for (const [re, name] of PLACE_WORDS) if (re.test(t)) dest = name;
-    if (!dest) { const n = readNumber(toks.filter(x => !ROBOT_WORD.test(x))); if (n !== null) dest = String(n); }
+    if (!dest) {
+      const g = numberGuesses(toks.filter(x => !ROBOT_WORD.test(x))).map(String);
+      dest = (isRoom && g.find(isRoom)) || null;
+      if (!dest && isRoom) {          // one digit heard wrong (406 for 306): take the only real room that differs in one digit
+        const near = new Set();
+        for (const n of g) if (/^\d{3}$/.test(n)) for (let k = 0; k < 3; k++) for (let d = 0; d < 10; d++) {
+          const c = n.slice(0, k) + d + n.slice(k + 1); if (c !== n && isRoom(c)) near.add(c); }
+        if (near.size === 1) dest = [...near][0];
+      }
+      if (!dest) dest = g[0] || null;
+    }
   }
   return { robots, action, dest };
 }
@@ -787,7 +841,7 @@ const T = {
 };
 function placeName(d){ return {lobby: 'main lobby', west: 'west entrance', east: 'east entrance', toilet: 'the toilet', toilet_w: 'toilet (left wing)', toilet_e: 'toilet (right wing)'}[d] || d; }
 function run(text){
-  const L = T['en-US'], c = parse(text);   // answers are in English, commands can be Kazakh or English
+  const L = T['en-US'], c = parse(text, n => !!world.point(n));   // answers are in English, commands can be Kazakh or English
   let msg = '', ok = true;
   if (c.action === 'go' && !c.dest) { msg = L.notUnderstood; ok = false; }
   else if (c.action === 'go' && c.dest === 'toilet' && !world.point('toilet_w')) { msg = 'There is no toilet on this map yet.'; ok = false; }
@@ -821,10 +875,58 @@ function speak(s){
   const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; speechSynthesis.speak(u);
 }
 
-// ---------------- voice (Chrome Web Speech API)
+// ---------------- voice engine 2: GigaAM (Sber, open model) running on this computer, see gigaam_server.py
+const GIGA = 'http://127.0.0.1:8765';
+let engine = 'google', gigaRec = null;
+async function gigaCheck(){
+  try {
+    const r = await fetch(GIGA + '/health'); const j = await r.json();
+    $('engNote').innerHTML = `<span style="color:var(--good)">Local speech model is ready: ${j.model}. Kazakh and Russian go to GigaAM, English goes to Whisper.</span>`; return true;
+  } catch (e) {
+    $('engNote').innerHTML = '<span style="color:var(--warn)">The local speech model is not running. In Terminal: python3 gigaam_server.py, then try again.</span>'; return false;
+  }
+}
+function toWav16k(buf){   // audio -> 16 kHz mono WAV, the format GigaAM wants
+  const ch = buf.getChannelData(0), ratio = buf.sampleRate / 16000, n = Math.floor(ch.length / ratio), pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) { const v = ch[Math.floor(i * ratio)]; pcm[i] = Math.max(-1, Math.min(1, v)) * 32767; }
+  const w = new DataView(new ArrayBuffer(44 + n * 2)), s = (o, t) => [...t].forEach((c, k) => w.setUint8(o + k, c.charCodeAt(0)));
+  s(0, 'RIFF'); w.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt '); w.setUint32(16, 16, true); w.setUint16(20, 1, true); w.setUint16(22, 1, true);
+  w.setUint32(24, 16000, true); w.setUint32(28, 32000, true); w.setUint16(32, 2, true); w.setUint16(34, 16, true); s(36, 'data'); w.setUint32(40, n * 2, true);
+  new Int16Array(w.buffer, 44).set(pcm); return new Blob([w.buffer], { type: 'audio/wav' });
+}
+async function gigaListen(){
+  if (gigaRec) { gigaRec.stop(); return; }                      // second press: stop recording
+  if (!(await gigaCheck())) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { $('heard').innerHTML = '<span class="bad">The microphone is blocked. Open the website in Google Chrome and press Allow for the microphone.</span>'; return; }
+  const chunks = []; gigaRec = new MediaRecorder(stream);
+  gigaRec.ondataavailable = e => chunks.push(e.data);
+  gigaRec.onstart = () => { $('mic').classList.add('on'); $('micTxt').textContent = 'Recording... press again to stop'; };
+  gigaRec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); gigaRec = null; clearTimeout(gigaTimer);
+    $('mic').classList.remove('on'); $('micTxt').textContent = 'Thinking...';
+    try {
+      const raw = await new Blob(chunks).arrayBuffer(), ac = new AudioContext(), buf = await ac.decodeAudioData(raw); ac.close();
+      const r = await fetch(GIGA + '/transcribe?lang=' + lang.slice(0, 2), { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: toWav16k(buf) });
+      const j = await r.json();
+      if (!j.text) $('heard').innerHTML = '<span class="bad">The model heard nothing. Speak a bit louder and closer to the microphone.</span>';
+      else if (!run(j.text)) $('heard').innerHTML += '<br><span class="h">Tip: say it slowly, for example “Бірінші робот, үш жүз сексен сегізге бар”.</span>';
+    } catch (e) { $('heard').innerHTML = `<span class="bad">Speech model error: ${e.message}</span>`; }
+    $('micTxt').textContent = 'Press and speak';
+  };
+  gigaRec.start(); var gigaTimer = setTimeout(() => gigaRec && gigaRec.stop(), 6000);   // stop by itself after 6 s
+}
+document.querySelectorAll('#engine button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#engine button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); engine = b.dataset.e;
+  if (engine === 'gigaam') { gigaCheck(); } else $('engNote').innerHTML = '';
+});
+
+// ---------------- voice engine 1: Chrome Web Speech API (Google)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false;
 $('mic').onclick = () => {
+  if (engine === 'gigaam') { gigaListen(); return; }
   if (!SR) { $('heard').innerHTML = '<span class="bad">This browser has no speech recognition. Please use Google Chrome, or type the command.</span>'; return; }
   if (listening) { rec.stop(); return; }
   rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
@@ -845,7 +947,7 @@ $('mic').onclick = () => {
     const res = e.results[e.results.length - 1];
     if (!res.isFinal) { $('heard').innerHTML = `<span class="h">${res[0].transcript}...</span>`; return; }
     // try the best guess first, then the other guesses
-    for (let k = 0; k < res.length; k++) { const p = parse(res[k].transcript); if ((p.action !== 'go' || p.dest) && (p.action === 'go' ? world.point(p.dest) : true)) { run(res[k].transcript); return; } }
+    for (let k = 0; k < res.length; k++) { const p = parse(res[k].transcript, n => !!world.point(n)); if ((p.action !== 'go' || p.dest) && (p.action === 'go' ? world.point(p.dest) : true)) { run(res[k].transcript); return; } }
     const ok = run(res[0].transcript);
     if (!ok) $('heard').innerHTML += `<br><span class="h">Tip: speak slowly, for example “Robot one, go to three eight eight”. Or type it below.</span>`;
   };
@@ -856,13 +958,15 @@ document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
 });
 const EXAMPLES = {
   'kk-KZ': ['Бірінші робот, үш жүз сексен сегізге бар', 'Екінші робот, 321-ге бар', 'Үшінші робот, дәретханаға бар', 'Төртінші робот, үш жүз отыз алтыға бар', 'Барлық роботтар, лоббиге барыңдар', 'Екінші робот, тоқта', 'Барлық роботтар, орындарыңа қайтыңдар'],
-  'en-US': ['Robot one, go to 388', 'Robot two, go to three two one', 'Robot three, go to the toilet', 'Robot four, go to three thirty six', 'All robots, go to the lobby', 'Robot two, stop', 'All robots, go home']
+  'en-US': ['Robot one, go to 388', 'Robot two, go to three two one', 'Robot three, go to the toilet', 'Robot four, go to three thirty six', 'All robots, go to the lobby', 'Robot two, stop', 'All robots, go home'],
+  'ru-RU': ['Первый робот, иди в триста восемьдесят восемь', 'Второй робот, иди в 321', 'Третий робот, иди в туалет', 'Четвёртый робот, иди в триста тридцать шесть', 'Все роботы, идите в лобби', 'Второй робот, стоп', 'Все роботы, домой']
 };
 function showExamples(){
   $('ex').innerHTML = ''; $('txt').placeholder = EXAMPLES[lang][1];
   EXAMPLES[lang].forEach(s => { const b = document.createElement('button'); b.textContent = s; b.onclick = () => run(s); $('ex').appendChild(b); });
 }
 showExamples();
+fetch(GIGA + '/health').then(r => r.ok && document.querySelector('#engine button[data-e="gigaam"]').click()).catch(() => {});
 $('send').onclick = () => { if ($('txt').value.trim()) { run($('txt').value); $('txt').value = ''; } };
 $('txt').onkeydown = e => { if (e.key === 'Enter') $('send').onclick(); };
 
